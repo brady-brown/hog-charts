@@ -52,6 +52,7 @@
     .tp-status { color:var(--muted); font-size:.88rem; }
     .gm-tbl td.tp-player { display:flex; align-items:center; gap:8px; font-weight:700; }
     .gm-tbl td.tp-player img { width:28px; height:28px; border-radius:50%; object-fit:cover; object-position:top; background:var(--card2); }
+    @media (max-width:700px) { .gm-tbl td.tp-player img { display:none; } .gm-tbl td.tp-player { display:table-cell; } }
     .tp-frame { width:100%; border:none; display:block; min-height:400px; }
     #tp-density .js-plotly-plot { border-radius:10px; overflow:hidden; }
   </style>
@@ -249,10 +250,10 @@ async function loadGames() {
   const { shortDate, shootLine } = Games;
   const live = SEASON === CUR_SEASON;
   const cols = ["FG", "3P", "FT", "REB", "AST", "TOV", "STL", "BLK"];
-  table.innerHTML = `<tr><th>Date</th><th>Opp</th><th>Result</th>${cols.map(c => `<th>${c}</th>`).join("")}${live ? "<th></th>" : ""}</tr>` +
+  table.innerHTML = `<tr><th>Date</th><th class="gm-pin">Opp</th><th>Result</th>${cols.map(c => `<th>${c}</th>`).join("")}${live ? "<th></th>" : ""}</tr>` +
     games.map(g => { const t = g.totals; return `
       <tr class="gm-row" data-game="${g.g}">
-        <td>${shortDate(g.d)}</td><td>${g.ha === "away" ? "@" : "vs"} ${teamLink(g.oid, g.o, SEASON)}</td>
+        <td>${shortDate(g.d)}</td><td class="gm-pin">${g.ha === "away" ? "@" : "vs"} ${teamLink(g.oid, g.o, SEASON)}</td>
         <td><span class="${g.w ? "gm-win" : "gm-loss"}">${g.w ? "W" : "L"}</span> ${g.ts}–${g.os}</td>
         <td>${shootLine(t.fgm, t.fga)}</td><td>${shootLine(t.tpm, t.tpa)}</td><td>${shootLine(t.ftm, t.fta)}</td>
         <td>${t.reb ?? "—"}</td><td>${t.ast ?? "—"}</td><td>${t.tov ?? "—"}</td><td>${t.stl ?? "—"}</td><td>${t.blk ?? "—"}</td>
@@ -276,10 +277,10 @@ async function loadRoster() {
   if (!ROSTER.length) { status.textContent = "No players yet."; return; }
   status.textContent = "";
   const cols = ["Pos", "Class", "GP", "MPG", "PPG", "RPG", "APG", "FG%", "3P%", "TS%"];
-  table.innerHTML = `<tr><th>Player</th>${cols.map(c => `<th>${c}</th>`).join("")}</tr>` +
+  table.innerHTML = `<tr><th class="gm-pin">Player</th>${cols.map(c => `<th>${c}</th>`).join("")}</tr>` +
     ROSTER.map((p, i) => `
       <tr class="gm-row" data-i="${i}">
-        <td class="tp-player"><img src="${playerUrl(p.id)}" alt="" onerror="this.style.visibility='hidden'">${p.jn ? `#${p.jn} ` : ""}${playerLink(p.id, p.n, SEASON)}</td>
+        <td class="tp-player gm-pin"><img src="${playerUrl(p.id)}" alt="" onerror="this.style.visibility='hidden'">${p.jn ? `#${p.jn} ` : ""}${playerLink(p.id, p.n, SEASON, shortPlayerName(p.n))}</td>
         <td>${p.pos ?? "—"}</td><td>${p.exp ?? "—"}</td><td>${p.gp ?? "—"}</td><td>${num(p.mpg)}</td>
         <td>${num(p.ppg)}</td><td>${num(p.rpg)}</td><td>${num(p.apg)}</td>
         <td>${pct(p.fg)}</td><td>${pct(p.fg3)}</td><td>${pct(p.ts)}</td>

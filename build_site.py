@@ -248,7 +248,7 @@ print("\nBuilding team-stats JSONs…")
 TEAM_IDENTITY_COLS = ["team", "team_id", "conf", "record", "home_court"]
 # Final ordered columns written to each team-stats JSON.
 TEAM_STATS_OUTPUT_COLS = [
-    "team", "team_id", "conf", "record", "rank",
+    "team", "short", "team_id", "conf", "record", "rank",
     "net_eff", "off_eff", "def_eff", "off_rank", "def_rank", "sos", "home_court",
     "games", "pace",
     "ppg", "rpg", "apg", "spg", "bpg", "tpg",
@@ -267,6 +267,19 @@ def _sdiv(numerator, denominator):
     return np.where(denominator > 0, numerator / denominator, np.nan)
 
 
+_TEAM_SHORT_NAMES = None
+
+
+def team_short_names():
+    """team_id → ESPN's team_location ("Arkansas"), from this season's team box."""
+    global _TEAM_SHORT_NAMES
+    if _TEAM_SHORT_NAMES is None:
+        from hoglib import feeds
+        box = feeds.load_team_box(SEASON)[["team_id", "team_location"]].dropna().drop_duplicates("team_id")
+        _TEAM_SHORT_NAMES = dict(zip(box["team_id"].astype(int), box["team_location"]))
+    return _TEAM_SHORT_NAMES
+
+
 def build_team_stats_json(csv_path, identity_df, net_ratings_csv_path, scope):
     """Compute the per-team stat table for one scope, merged with ratings.
 
@@ -279,6 +292,9 @@ def build_team_stats_json(csv_path, identity_df, net_ratings_csv_path, scope):
     # Inner-merge: only rated D-I teams that actually have box data for this
     # scope (a team with no postseason games shouldn't appear in that scope).
     df = identity_df.merge(box, on="team_id", how="inner")
+    # School name only ("Arkansas") — the Team Stats table shows it in place of the
+    # full name on phones, where the pinned team column has to stay narrow.
+    df["short"] = df["team_id"].map(team_short_names())
 
     # Scope-specific opponent-adjusted ratings (net/off/def/sos).
     if os.path.exists(net_ratings_csv_path):
@@ -1545,3 +1561,10 @@ write_home(SEASON_DATA_DIR, feeds.load_lines(SEASON))
 # ===========================================================================
 from hoglib.sitemap import write_sitemap
 write_sitemap(os.path.join(PROJECT_ROOT, "site"))
+
+
+# ===========================================================================
+# search.json — the nav search box's index (players + teams, every season)
+# ===========================================================================
+from hoglib.search_index import write_search_index
+write_search_index(ROOT_DATA_DIR)

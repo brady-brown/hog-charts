@@ -24,10 +24,14 @@
       #ts-table tbody td:nth-child(-n+3) { position: sticky; z-index: 2; }
       #ts-table thead tr:not(.grp-row) th:nth-child(-n+3) { z-index: 4; background: var(--card2); }
       #ts-table tbody td:nth-child(-n+3) { background: var(--bg); }
-      #ts-table thead tr:not(.grp-row) th:nth-child(1), #ts-table td:nth-child(1) { left: 0;   min-width: 28px; width: 28px; }
-      #ts-table thead tr:not(.grp-row) th:nth-child(2), #ts-table td:nth-child(2) { left: 28px; min-width: 30px; }
+      /* compact: rank 30 + logo 28 + school name (≤ 92), ~150px of a 360px table */
+      #ts-table thead tr:not(.grp-row) th:nth-child(-n+3), #ts-table tbody td:nth-child(-n+3) { padding-left: 4px; padding-right: 4px; }
+      #ts-table thead tr:not(.grp-row) th:nth-child(1), #ts-table td:nth-child(1) { left: 0; min-width: 30px; width: 30px; max-width: 30px; }
+      #ts-table td.rk { font-size: .72rem; padding-left: 2px; }
+      #ts-table thead tr:not(.grp-row) th:nth-child(2), #ts-table td:nth-child(2) { left: 30px; min-width: 28px; width: 28px; }
+      #ts-table td.logo-cell img { width: 20px; height: 20px; }
       #ts-table thead tr:not(.grp-row) th:nth-child(3), #ts-table td:nth-child(3) { left: 58px; box-shadow: 1px 0 0 var(--line); }
-      #ts-table td.team-name { max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
+      #ts-table td.team-name { max-width: 92px; overflow: hidden; text-overflow: ellipsis; }
     }
     table { width: 100%; border-collapse: collapse; font-size: 0.85rem; white-space: nowrap; }
     thead th {
@@ -162,13 +166,25 @@
       <label for="search">Search team</label>
       <input type="text" id="search" placeholder="e.g. Arkansas">
     </div>
+    <div class="form-group" style="flex:0 0 auto">
+      <label>&nbsp;</label>
+      <button type="button" class="filters-toggle" id="filters-toggle" aria-expanded="false">Filters<span class="filters-count" id="filters-count"></span></button>
+    </div>
+  </div>
+  <div class="filter-chips" id="filter-chips"></div>
+  <div class="filters filter-panel" id="filter-panel" hidden>
     <div class="form-group">
       <label for="conf-sel">Conference</label>
       <select id="conf-sel"><option value="">All conferences</option></select>
     </div>
     <div class="form-group narrow">
       <label for="min-games">Min games</label>
-      <input type="number" id="min-games" value="20" min="1" max="40" step="1">
+      <input type="number" id="min-games" value="20" min="0" max="40" step="1">
+    </div>
+    <div class="form-group" style="flex:1 1 100%;min-width:0">
+      <label>Stat thresholds <span style="text-transform:none;font-weight:500;color:var(--muted)">— stack multiple (all must pass)</span></label>
+      <div id="stat-filters"></div>
+      <button type="button" id="add-stat-filter" class="add-filter-btn">+ Add stat threshold</button>
     </div>
   </div>
 
@@ -189,9 +205,8 @@
     <div class="ctl-group"><span class="ctl-label">Stats</span>
       <div class="col-toggle seg">
       <button class="active" id="grp-ratings"  onclick="setGroup('ratings')">Ratings</button>
-      <button id="grp-shooting" onclick="setGroup('shooting')">Shooting</button>
-      <button id="grp-four"     onclick="setGroup('four')">Four Factors</button>
-      <button id="grp-box"      onclick="setGroup('box')">Box</button>
+      <button id="grp-box"      onclick="setGroup('box')">Box Score</button>
+      <button id="grp-advanced" onclick="setGroup('advanced')">Advanced</button>
       </div>
     </div>
     <div class="ctl-group"><span class="ctl-label">Games</span>
@@ -311,27 +326,7 @@ const COL_GROUPS = {
     { key:"opp_ppp",   label:"Def",     dir:"asc",  dec:1, grp:"raw", tip:"Points allowed per 100 possessions — raw box score, not adjusted for schedule strength. Lower is better." },
     { key:"pace",      label:"Pace",    dir:"desc", dec:1, grp:"raw", tip:"Possessions per game (this scope)." },
   ],
-  shooting: [
-    { key:"ts",   label:"TS%",   dir:"desc", pct:true, tip:"True shooting%: PTS / (2 × (FGA + 0.44×FTA))." },
-    { key:"efg",  label:"eFG%",  dir:"desc", pct:true, tip:"Effective FG%: (FGM + 0.5×3PM) / FGA." },
-    { key:"fg",   label:"FG%",   dir:"desc", pct:true, tip:"Field goal percentage." },
-    { key:"fg3",  label:"3P%",   dir:"desc", pct:true, tip:"Three-point percentage." },
-    { key:"ft",   label:"FT%",   dir:"desc", pct:true, tip:"Free throw percentage." },
-    { key:"par3", label:"3PAr",  dir:"desc", pct:true, tip:"Three-point attempt rate: 3PA / FGA." },
-    { key:"ftr",  label:"FTr",   dir:"desc", pct:true, tip:"Free throw rate: FTA / FGA." },
-    { key:"opp_efg", label:"D eFG%", dir:"asc", pct:true, sep:true, tip:"Opponent eFG% allowed. Lower is better." },
-    { key:"opp_fg3", label:"D 3P%",  dir:"asc", pct:true, tip:"Opponent 3P% allowed. Lower is better." },
-  ],
-  four: [
-    { key:"efg",  label:"eFG%", dir:"desc", pct:true, tip:"Effective FG% (offense)." },
-    { key:"tovp", label:"TOV%", dir:"asc",  dec:1, tip:"Turnover rate: turnovers per 100 possessions. Lower is better." },
-    { key:"orbp", label:"ORB%", dir:"desc", dec:1, tip:"Offensive rebound rate: ORB / (ORB + opponent DRB)." },
-    { key:"ftr",  label:"FTr",  dir:"desc", pct:true, tip:"Free throw rate: FTA / FGA." },
-    { key:"opp_efg",  label:"D eFG%", dir:"asc",  pct:true, sep:true, tip:"Opponent eFG% allowed. Lower is better." },
-    { key:"opp_tovp", label:"D TOV%", dir:"desc", dec:1, tip:"Opponent turnover rate forced per 100 possessions. Higher is better." },
-    { key:"drbp",     label:"DRB%",   dir:"desc", dec:1, tip:"Defensive rebound rate: DRB / (DRB + opponent ORB)." },
-    { key:"opp_ftr",  label:"D FTr",  dir:"asc",  pct:true, tip:"Opponent free throw rate allowed. Lower is better." },
-  ],
+  // Per-game counting stats, like Player Stats' Box Score.
   box: [
     { key:"ppg", label:"PPG", dir:"desc", dec:1, tip:"Points per game." },
     { key:"rpg", label:"RPG", dir:"desc", dec:1, tip:"Rebounds per game." },
@@ -339,8 +334,27 @@ const COL_GROUPS = {
     { key:"spg", label:"SPG", dir:"desc", dec:1, tip:"Steals per game." },
     { key:"bpg", label:"BPG", dir:"desc", dec:1, tip:"Blocks per game." },
     { key:"tpg", label:"TOV", dir:"asc",  dec:1, tip:"Turnovers per game. Lower is better." },
-    { key:"astp",   label:"AST%",  dir:"desc", dec:1, sep:true, tip:"Assist rate: share of made field goals that were assisted." },
-    { key:"ast_to", label:"A:TO",  dir:"desc", dec:2, tip:"Assist-to-turnover ratio." },
+    { key:"games", label:"GP", dir:"desc", dec:0, tip:"Games played (this scope)." },
+  ],
+  // Shooting and four-factor rates: the team's own (off) then what it allows (def).
+  advanced: [
+    { key:"ts",   label:"TS%",  dir:"desc", pct:true, grp:"off", tip:"True shooting%: PTS / (2 × (FGA + 0.44×FTA))." },
+    { key:"efg",  label:"eFG%", dir:"desc", pct:true, grp:"off", tip:"Effective FG%: (FGM + 0.5×3PM) / FGA." },
+    { key:"fg",   label:"FG%",  dir:"desc", pct:true, grp:"off", tip:"Field goal percentage." },
+    { key:"fg3",  label:"3P%",  dir:"desc", pct:true, grp:"off", tip:"Three-point percentage." },
+    { key:"ft",   label:"FT%",  dir:"desc", pct:true, grp:"off", tip:"Free throw percentage." },
+    { key:"par3", label:"3PAr", dir:"desc", pct:true, grp:"off", tip:"Three-point attempt rate: 3PA / FGA." },
+    { key:"ftr",  label:"FTr",  dir:"desc", pct:true, grp:"off", tip:"Free throw rate: FTA / FGA." },
+    { key:"tovp", label:"TOV%", dir:"asc",  dec:1, grp:"off", tip:"Turnover rate: turnovers per 100 possessions. Lower is better." },
+    { key:"orbp", label:"ORB%", dir:"desc", dec:1, grp:"off", tip:"Offensive rebound rate: ORB / (ORB + opponent DRB)." },
+    { key:"astp",   label:"AST%", dir:"desc", dec:1, grp:"off", tip:"Assist rate: share of made field goals that were assisted." },
+    { key:"ast_to", label:"A:TO", dir:"desc", dec:2, grp:"off", tip:"Assist-to-turnover ratio." },
+    { key:"opp_efg",  label:"D eFG%", dir:"asc",  pct:true, grp:"def", sep:true, tip:"Opponent eFG% allowed. Lower is better." },
+    { key:"opp_fg3",  label:"D 3P%",  dir:"asc",  pct:true, grp:"def", tip:"Opponent 3P% allowed. Lower is better." },
+    { key:"opp_par3", label:"D 3PAr", dir:"asc",  pct:true, grp:"def", tip:"Opponent three-point attempt rate allowed. Lower is better." },
+    { key:"opp_ftr",  label:"D FTr",  dir:"asc",  pct:true, grp:"def", tip:"Opponent free throw rate allowed. Lower is better." },
+    { key:"opp_tovp", label:"D TOV%", dir:"desc", dec:1, grp:"def", tip:"Opponent turnover rate forced per 100 possessions. Higher is better." },
+    { key:"drbp",     label:"DRB%",   dir:"desc", dec:1, grp:"def", tip:"Defensive rebound rate: DRB / (DRB + opponent ORB)." },
   ],
 };
 
@@ -450,6 +464,8 @@ async function reload() {
       if (addSel.value) { addCustomPick(addSel.value); addSel.value = ""; }
     });
     document.getElementById("cb-clear").addEventListener("click", clearCustomPicks);
+    document.getElementById("add-stat-filter").addEventListener("click", () => addStatFilterRow());
+    ensureStatFilterRow();   // start with one empty row so the control is visible
     handlersBound = true;
   }
 
@@ -477,7 +493,7 @@ function setMode(mode) {
   tableMode = mode;
   document.getElementById("mode-browse").classList.toggle("active", mode === "browse");
   document.getElementById("mode-custom").classList.toggle("active", mode === "custom");
-  document.querySelector(".filters").style.display = mode === "custom" ? "none" : "";
+  document.querySelectorAll(".filters, .filter-chips").forEach(el => el.style.display = mode === "custom" ? "none" : "");
   document.getElementById("custom-bar").style.display = mode === "custom" ? "" : "none";
   if (mode === "custom") {
     prevSortCol = sortCol; prevSortDir = sortDir;
@@ -538,7 +554,7 @@ async function setScope(scope) {
 
 function setGroup(g) {
   colGroup = g;
-  ["ratings","shooting","four","box"].forEach(x =>
+  ["ratings","box","advanced"].forEach(x =>
     document.getElementById("grp-"+x).classList.toggle("active", x===g));
   // Keep sort if the column is still visible; else default to the group's first col.
   if (!activeCols().some(c=>c.key===sortCol) && !IDENTITY.includes(sortCol)) {
@@ -548,7 +564,7 @@ function setGroup(g) {
   render();
 }
 
-const GRP_LABEL = { adj: "Schedule Adjusted", raw: "No Adjustment" };
+const GRP_LABEL = { adj: "Schedule Adjusted", raw: "No Adjustment", off: "Offense", def: "Defense" };
 
 function buildHead() {
   const head = document.getElementById("ts-head");
@@ -610,10 +626,87 @@ function filtered() {
   const search = document.getElementById("search").value.toLowerCase().trim();
   const conf   = document.getElementById("conf-sel").value;
   const minG   = parseInt(document.getElementById("min-games").value) || 0;
-  return allRows.filter(r =>
-    (!search || r.team?.toLowerCase().includes(search)) &&
-    (!conf   || r.conf === conf) &&
-    (r.games == null || r.games >= minG));
+  const statMins = activeStatFilters();
+  if (statMins.some(s => isPctOp(s.op)) && !PCT_SORTED[curScope]) buildPctSorted(curScope);
+  return allRows.filter(r => {
+    if (search && !(r.team?.toLowerCase().includes(search) || r.short?.toLowerCase().includes(search))) return false;
+    if (conf && r.conf !== conf) return false;
+    if (r.games != null && r.games < minG) return false;
+    for (const s of statMins) {
+      if (r[s.key] == null) return false;
+      if (isPctOp(s.op)) {
+        // Threshold on percentile rank vs. the full D-I pool (100 = best).
+        const pr = pctRank(s.key, r[s.key], !LOWER_BETTER.has(s.key));
+        if (pr == null) return false;
+        if (s.op === "ple" ? pr > s.val : pr < s.val) return false;
+      } else {
+        const cmp = PCT_STATS.has(s.key) ? r[s.key] * 100 : r[s.key];
+        if (s.op === "le" ? cmp > s.val : cmp < s.val) return false;
+      }
+    }
+    return true;
+  });
+}
+
+// ── Stackable stat-threshold filters (same control as Player Stats) ─────────
+const STAT_FILTER_GROUPS = [
+  ["Ratings", [["net_eff","Net"],["off_eff","Off"],["def_eff","Def"],["sos","SOS"],["home_court","Home"],
+               ["net_ppp","Net (no adj.)"],["ppp","Off (no adj.)"],["opp_ppp","Def (no adj.)"],["pace","Pace"]]],
+  ["Box Score", [["ppg","PPG"],["rpg","RPG"],["apg","APG"],["spg","SPG"],["bpg","BPG"],["tpg","TOV/g"],["games","GP"]]],
+  ["Advanced", [["ts","TS%"],["efg","eFG%"],["fg","FG%"],["fg3","3P%"],["ft","FT%"],["par3","3PAr"],["ftr","FTr"],
+                ["tovp","TOV%"],["orbp","ORB%"],["astp","AST%"],["ast_to","A:TO"],
+                ["opp_efg","D eFG%"],["opp_fg3","D 3P%"],["opp_par3","D 3PAr"],["opp_ftr","D FTr"],
+                ["opp_tovp","D TOV%"],["drbp","DRB%"]]],
+];
+// Stats stored as 0-1 fractions; a threshold of "40" should mean 40%.
+const PCT_STATS = new Set(["ts","efg","fg","fg3","ft","par3","ftr","opp_efg","opp_fg3","opp_par3","opp_ftr"]);
+// Stats where a LOWER value is better (matters for percentile-rank thresholds).
+const LOWER_BETTER = new Set(["def_eff","opp_ppp","tpg","tovp","opp_efg","opp_fg3","opp_par3","opp_ftr"]);
+const isPctOp = (op) => op === "pge" || op === "ple";
+const STAT_FILTER_OPTIONS_HTML =
+  `<option value="">— stat —</option>` +
+  STAT_FILTER_GROUPS.map(([grp, opts]) =>
+    `<optgroup label="${grp}">` + opts.map(([k, l]) => `<option value="${k}">${l}</option>`).join("") + `</optgroup>`
+  ).join("");
+
+function addStatFilterRow(key = "", op = "ge", val = "") {
+  const row = document.createElement("div");
+  row.className = "stat-filter-row";
+  row.innerHTML =
+    `<select class="sf-stat">${STAT_FILTER_OPTIONS_HTML}</select>
+     <select class="sf-op">
+       <option value="ge">≥</option>
+       <option value="le">≤</option>
+       <option value="pge">≥ %ile</option>
+       <option value="ple">≤ %ile</option>
+     </select>
+     <input type="number" class="sf-val" placeholder="value" step="0.1">
+     <button type="button" class="sf-remove" title="Remove">✕</button>`;
+  document.getElementById("stat-filters").appendChild(row);
+  const opSel = row.querySelector(".sf-op"), valEl = row.querySelector(".sf-val");
+  row.querySelector(".sf-stat").value = key;
+  opSel.value = op; valEl.value = val;
+  const syncValHint = () => { valEl.placeholder = isPctOp(opSel.value) ? "0–100" : "value"; };
+  syncValHint();
+  row.querySelector(".sf-stat").addEventListener("change", render);
+  opSel.addEventListener("change", () => { syncValHint(); render(); });
+  valEl.addEventListener("input", render);
+  row.querySelector(".sf-remove").addEventListener("click", () => {
+    row.remove();
+    ensureStatFilterRow();   // always keep at least one visible row
+    render();
+  });
+  return row;
+}
+function ensureStatFilterRow() {
+  if (!document.querySelector(".stat-filter-row")) addStatFilterRow();
+}
+function activeStatFilters() {
+  return [...document.querySelectorAll(".stat-filter-row")].map(r => ({
+    key: r.querySelector(".sf-stat").value,
+    op:  r.querySelector(".sf-op").value,
+    val: parseFloat(r.querySelector(".sf-val").value),
+  })).filter(s => s.key && !isNaN(s.val));
 }
 
 function sorted(rows) {
@@ -696,7 +789,7 @@ function render() {
     return `<tr onclick="openModal(_rows[${i}])">
       <td class="rk num">${r.rank ?? "—"}</td>
       <td class="logo-cell"><img src="${logoUrl(r.team_id)}" alt="" onerror="this.style.opacity=0"></td>
-      <td class="team-name">${teamLink(r.team_id, r.team, SEASON)}</td>
+      <td class="team-name">${teamLink(r.team_id, r.team, SEASON, r.short)}</td>
       <td style="color:var(--muted)">${r.conf ?? "—"}</td>
       <td style="color:var(--muted)">${r.record ?? "—"}</td>
       ${cells}
@@ -878,6 +971,56 @@ function closeModal() {
   z.innerHTML = "";
 }
 function closePc(e) { if (e.target === document.getElementById("pc-overlay")) closeModal(); }
+
+// ── Collapsed filters (same as Player Stats) ────────────────────────────────
+// The panel stays shut; each active filter shows as a chip whose ✕ clears it.
+const CHIP_SELECTS = ["conf-sel"];
+const CHIP_MINIMUMS = ["min-games"];
+const fieldLabel = (id) => document.querySelector(`label[for="${id}"]`)?.textContent ?? id;
+const fire = (el) => ["input", "change"].forEach((t) => el.dispatchEvent(new Event(t, { bubbles: true })));
+
+function updateFilterChips() {
+  const chips = [];
+  CHIP_SELECTS.forEach((id) => {
+    const el = document.getElementById(id);
+    if (el.value) chips.push({ text: `${fieldLabel(id)}: ${el.selectedOptions[0]?.textContent ?? el.value}`,
+                               clear: () => { el.value = ""; fire(el); } });
+  });
+  CHIP_MINIMUMS.forEach((id) => {
+    const el = document.getElementById(id);
+    if ((parseFloat(el.value) || 0) > 0) chips.push({ text: `${fieldLabel(id)}: ${el.value}`,
+                                                       clear: () => { el.value = 0; fire(el); } });
+  });
+  document.querySelectorAll(".stat-filter-row").forEach((row) => {
+    const stat = row.querySelector(".sf-stat"), op = row.querySelector(".sf-op"), val = row.querySelector(".sf-val");
+    if (!stat.value || val.value === "") return;
+    chips.push({ text: `${stat.selectedOptions[0].textContent} ${op.selectedOptions[0].textContent} ${val.value}`,
+                 clear: () => row.querySelector(".sf-remove").click() });
+  });
+  const holder = document.getElementById("filter-chips");
+  holder.innerHTML = "";
+  chips.forEach((c) => {
+    const chip = document.createElement("span");
+    chip.className = "filter-chip";
+    chip.textContent = c.text;
+    const x = document.createElement("button");
+    x.type = "button"; x.textContent = "✕";
+    x.addEventListener("click", c.clear);
+    chip.appendChild(x);
+    holder.appendChild(chip);
+  });
+  document.getElementById("filters-count").textContent = chips.length || "";
+}
+
+// Every filter change ends in render(), so refresh the chips there.
+const renderTable = render;
+render = function () { renderTable(); updateFilterChips(); };
+
+document.getElementById("filters-toggle").addEventListener("click", (e) => {
+  const panel = document.getElementById("filter-panel");
+  panel.hidden = !panel.hidden;
+  e.currentTarget.setAttribute("aria-expanded", String(!panel.hidden));
+});
 
 document.addEventListener("DOMContentLoaded", init);
 </script>

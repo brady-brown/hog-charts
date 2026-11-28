@@ -37,6 +37,13 @@
   .gm-tbl td { text-align:right; padding:6px; border-top:1px solid #1a2235; white-space:nowrap; }
   .gm-tbl th:nth-child(-n+2), .gm-tbl td:nth-child(-n+2) { text-align:left; }
   .gm-tbl tr.gm-row { cursor:pointer; }
+  /* Phones: pin the first column (player / opponent) while the stats scroll. Its
+     background has to be opaque: --pin-bg matches the surface the table sits on. */
+  @media (max-width:700px) {
+    .gm-tbl td.gm-pin, .gm-tbl th.gm-pin { position:sticky; left:0; z-index:2; background:var(--pin-bg, var(--bg));
+      box-shadow:1px 0 0 var(--line); max-width:128px; overflow:hidden; text-overflow:ellipsis; }
+    .gm-tbl tr.gm-row:hover td.gm-pin { background:var(--card2); }
+  }
   .gm-tbl tr.gm-row:hover td { background:var(--card2); }
   .gm-tbl tr.gm-highlight td { font-weight:800; color:var(--t1); }
   .gm-tbl tr.gm-totals td { font-weight:800; border-top:2px solid var(--line); }
@@ -98,16 +105,16 @@
     const { season, live, gameId, highlightId } = ctx;
     const chartCol = live ? 1 : 0;
     const rows = side.game.players.map((p) => p.dnp
-      ? `<tr><td>${playerLink(p.id, p.n, season)}</td><td>${p.pos}</td><td class="gm-dnp" colspan="${BOX_COLS.length + chartCol}">DNP</td></tr>`
+      ? `<tr><td class="gm-pin">${playerLink(p.id, p.n, season, shortPlayerName(p.n))}</td><td>${p.pos}</td><td class="gm-dnp" colspan="${BOX_COLS.length + chartCol}">DNP</td></tr>`
       : `<tr class="gm-row ${p.id === highlightId ? "gm-highlight" : ""}" data-pid="${p.id}" data-tid="${side.tid}">
-           <td>${playerLink(p.id, p.n, season)}</td><td>${p.pos}</td>
+           <td class="gm-pin">${playerLink(p.id, p.n, season, shortPlayerName(p.n))}</td><td>${p.pos}</td>
            <td>${v(p.min)}</td>${statCells(p)}${live ? `<td>${chartLink(gameChartHref(p.id, gameId))}</td>` : ""}</tr>`).join("");
     const teamChart = live ? ` ${chartLink(teamGameChartHref(side.tid, gameId), "Team shot chart")}` : "";
     return `<div class="gm-section"><div class="gm-hdr">${teamLink(side.tid, side.name, season)}${teamChart}</div>
       <div class="gm-wrap"><table class="gm-tbl">
-        <tr><th>Player</th><th>Pos</th>${BOX_COLS.map((c) => `<th>${c}</th>`).join("")}${live ? "<th></th>" : ""}</tr>
+        <tr><th class="gm-pin">Player</th><th>Pos</th>${BOX_COLS.map((c) => `<th>${c}</th>`).join("")}${live ? "<th></th>" : ""}</tr>
         ${rows}
-        <tr class="gm-totals"><td>Totals</td><td></td><td></td>${statCells(side.game.totals)}${live ? "<td></td>" : ""}</tr>
+        <tr class="gm-totals"><td class="gm-pin">Totals</td><td></td><td></td>${statCells(side.game.totals)}${live ? "<td></td>" : ""}</tr>
       </table></div></div>`;
   }
 

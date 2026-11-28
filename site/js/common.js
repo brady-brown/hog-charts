@@ -125,11 +125,21 @@ function linkHtml(href, text, cls = "team-link", title = "") {
   return `<a class="${cls}" href="${href}"${EMBEDDED ? ' target="_top"' : ""}${title ? ` title="${escHtml(title)}"` : ""}`
        + ` onclick="event.stopPropagation()">${text}</a>`;
 }
-function playerLink(id, name, season) {
-  return id == null ? escHtml(name ?? "—") : linkHtml(playerHref(id, season), escHtml(name ?? "—"));
+// Phones show a compact name in pinned table columns: "Jordan Smith Jr." → "J. Smith Jr.",
+// a team's school name instead of school + mascot. .nm-full / .nm-short swap in style.css.
+function shortPlayerName(name) {
+  const words = String(name ?? "").trim().split(/\s+/);
+  return words.length > 1 ? `${words[0][0]}. ${words.slice(1).join(" ")}` : String(name ?? "");
 }
-function teamLink(id, name, season) {
-  return id == null ? escHtml(name ?? "—") : linkHtml(teamHref(id, season), escHtml(name ?? "—"));
+function nameLabel(name, short) {
+  const full = escHtml(name ?? "—");
+  return short && short !== name ? `<span class="nm-full">${full}</span><span class="nm-short">${escHtml(short)}</span>` : full;
+}
+function playerLink(id, name, season, short) {
+  return id == null ? nameLabel(name, short) : linkHtml(playerHref(id, season), nameLabel(name, short));
+}
+function teamLink(id, name, season, short) {
+  return id == null ? nameLabel(name, short) : linkHtml(teamHref(id, season), nameLabel(name, short));
 }
 // Small court icon that opens a game's shot chart (player or team version).
 const CHART_ICON = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18"/><circle cx="12" cy="12" r="3"/><path d="M8 3v3a4 4 0 0 0 8 0V3"/><path d="M8 21v-3a4 4 0 0 1 8 0v3"/></svg>`;
@@ -252,6 +262,65 @@ function buildSocialNav() {
     `<a class="${s.cls}" href="${s.href}" target="_blank" rel="noopener" aria-label="${s.label}" title="${s.label}">${s.svg}</a>`
   ).join("");
   nav.appendChild(wrap);
+}
+
+// ── Site search (nav) ───────────────────────────────────────────────────────
+// The box is built on every page; js/search.js (the index + matching) loads the
+// first time someone uses it. Phones get an icon that opens the box under the nav.
+const SEARCH_PLACEHOLDER = "Search for a player, team, or specific game";
+const SEARCH_ICON = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>`;
+let searchScript = null;
+function loadSearchScript() {
+  searchScript ??= new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "js/search.js?v=" + DATA_VERSION;
+    s.onload = () => resolve(window.SiteSearch ?? SiteSearch);
+    s.onerror = reject;
+    document.head.appendChild(s);
+  });
+  return searchScript;
+}
+
+function buildSearchNav() {
+  const nav = document.querySelector("nav");
+  if (!nav || EMBEDDED || nav.querySelector(".nav-search")) return;
+  const wrap = document.createElement("div");
+  wrap.className = "nav-search";
+  wrap.innerHTML = `
+    <button type="button" class="ns-open" aria-label="Search">${SEARCH_ICON}</button>
+    <div class="ns-box">
+      <span class="ns-icon">${SEARCH_ICON}</span>
+      <input type="search" class="ns-input" placeholder="${SEARCH_PLACEHOLDER}" aria-label="${SEARCH_PLACEHOLDER}"
+             autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+      <div class="ns-panel" hidden></div>
+    </div>`;
+  const social = nav.querySelector(".nav-social");
+  nav.insertBefore(wrap, social ?? null);
+  const input = wrap.querySelector(".ns-input"), panel = wrap.querySelector(".ns-panel");
+  let attached = false;
+  const start = () => {
+    if (attached) return;
+    attached = true;
+    loadSearchScript().then(S => S.attach(input, panel, () => nav.classList.remove("search-open")))
+      .catch(() => { attached = false; });
+  };
+  input.addEventListener("focus", start, { once: false });
+  input.addEventListener("pointerdown", start);
+  wrap.querySelector(".ns-open").addEventListener("click", () => {
+    const open = !nav.classList.contains("search-open");
+    nav.classList.toggle("search-open", open);
+    nav.classList.remove("open");                       // close the hamburger menu
+    if (open) { start(); input.focus(); }
+  });
+  // "/" jumps to search from anywhere that isn't already a text field.
+  document.addEventListener("keydown", e => {
+    if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+    const t = e.target;
+    if (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+    e.preventDefault();
+    if (getComputedStyle(wrap.querySelector(".ns-open")).display !== "none") nav.classList.add("search-open");
+    start(); input.focus(); input.select();
+  });
 }
 
 function buildFooter() {
@@ -382,6 +451,7 @@ document.addEventListener("DOMContentLoaded", () => {
   populateNav();          // inject shared links before the nav is wrapped/marked
   buildResponsiveNav();
   buildSocialNav();       // after the wrap, so the icons stay out of the hamburger panel
+  buildSearchNav();       // just left of the social icons
   markActiveNav();
   buildFooter();
   enhanceAllSelects();

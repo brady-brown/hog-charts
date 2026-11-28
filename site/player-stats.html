@@ -24,11 +24,14 @@
       #ps-table tbody td:nth-child(-n+2) { position: sticky; z-index: 2; }
       #ps-table thead th:nth-child(-n+2) { z-index: 4; background: var(--card2); }
       #ps-table tbody td:nth-child(-n+2) { background: var(--bg); }
-      #ps-table th:nth-child(1), #ps-table td:nth-child(1) { left: 0; min-width: 26px; width: 26px; }
-      #ps-table th:nth-child(2), #ps-table td:nth-child(2) { left: 26px; box-shadow: 1px 0 0 var(--line); }
+      /* compact: rank 30 + "D. Johnson" (≤ 104), one line per row */
+      #ps-table th:nth-child(-n+2), #ps-table tbody td:nth-child(-n+2) { padding-left: 4px; padding-right: 6px; }
+      #ps-table th:nth-child(1), #ps-table td:nth-child(1) { left: 0; min-width: 30px; width: 30px; max-width: 30px; }
+      #ps-table td.rk { font-size: .72rem; padding-left: 2px; }
+      #ps-table th:nth-child(2), #ps-table td:nth-child(2) { left: 30px; box-shadow: 1px 0 0 var(--line); }
       #ps-table th:nth-child(2) { min-width: 0 !important; }
-      .player-cell img { width: 28px; height: 28px; }
-      .player-cell .pname { max-width: 116px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .player-cell img, .player-cell .psub { display: none; }
+      .player-cell .pname { max-width: 104px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     }
     table { width: 100%; border-collapse: collapse; font-size: 0.85rem; white-space: nowrap; }
     thead th {
@@ -74,24 +77,6 @@
     .filters .form-group { flex: 1; min-width: 140px; }
     .filters .form-group.narrow { flex: 0 0 110px; }
     .count-label { color: var(--muted); font-size: .8rem; margin-bottom: 10px; }
-
-    /* stackable stat-threshold filters */
-    .stat-filter-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
-    .stat-filter-row .sf-stat { flex: 1; min-width: 0; }
-    .stat-filter-row .sf-op   { flex: 0 0 92px; padding-left: 10px; padding-right: 6px; }
-    .stat-filter-row .sf-val  { width: 80px; flex: 0 0 80px; }
-    .stat-filter-row .sf-remove {
-      flex: 0 0 auto; background: var(--card2); border: 1px solid var(--line);
-      color: var(--muted); border-radius: 8px; width: 34px; height: 38px;
-      cursor: pointer; font-size: .9rem; line-height: 1;
-    }
-    .stat-filter-row .sf-remove:hover { color: var(--t1); border-color: var(--t1); }
-    .add-filter-btn {
-      background: var(--card2); border: 1px dashed var(--line); border-radius: 8px;
-      color: var(--ink); font-family: inherit; font-size: .82rem; font-weight: 700;
-      padding: 7px 13px; cursor: pointer; margin-top: 2px;
-    }
-    .add-filter-btn:hover { border-color: var(--t1); color: var(--t1); }
 
     /* custom-table builder */
     .custom-bar {
@@ -809,7 +794,7 @@ function rowHTML(p, idx) {
         <img loading="lazy" decoding="async" src="${playerUrl(p.id)}" alt="${p.n}"
              onerror="this.style.opacity=0;this.style.minWidth='34px'">
         <div>
-          <div class="pname">${playerLink(p.id, p.n, SEASON)}</div>
+          <div class="pname">${playerLink(p.id, p.n, SEASON, shortPlayerName(p.n))}</div>
           <div class="psub"><span class="pos-chip pos-${posG}">${posLbl}</span></div>
         </div>
       </div>

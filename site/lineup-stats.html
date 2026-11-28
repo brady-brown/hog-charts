@@ -24,8 +24,11 @@
       #lu-table tbody td:first-child { position: sticky; left: 0; z-index: 2;
         box-shadow: 1px 0 0 var(--line); }
       #lu-table thead th:first-child { z-index: 4; background: var(--card2); }
-      #lu-table tbody td:first-child { background: var(--bg);
-        min-width: 140px !important; max-width: 150px; white-space: normal; }
+      #lu-table tbody td:first-child { background: var(--bg); font-size: .76rem; line-height: 1.35;
+        min-width: 116px !important; width: 116px; max-width: 116px; white-space: normal; padding-left: 8px; padding-right: 6px; }
+      #lu-table thead th:first-child { min-width: 116px !important; width: 116px; max-width: 116px; }
+      #lu-table td.combo .nm-short { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* one name per line */
+      #lu-table td.combo .combo-sep { display: none; }
     }
     table { width: 100%; border-collapse: collapse; font-size: 0.85rem; white-space: nowrap; }
     thead th {
@@ -177,7 +180,7 @@ async function loadNameIds(season, team) {
   return Object.fromEntries(Object.entries(file?.roster ?? {}).map(([id, [name]]) => [name, Number(id)]));
 }
 const comboHtml = (combo) => (combo ?? "").split(", ")
-  .map(name => NAME_IDS[name] != null ? playerLink(NAME_IDS[name], name, SEASON) : escHtml(name)).join(", ");
+  .map(name => playerLink(NAME_IDS[name], name, SEASON, shortPlayerName(name))).join('<span class="combo-sep">, </span>');
 
 
 async function init() {
