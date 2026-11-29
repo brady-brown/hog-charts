@@ -41,6 +41,8 @@ import requests
 # ---------------------------------------------------------------------------
 # Season detection
 # ---------------------------------------------------------------------------
+from hoglib.season import is_live_season
+IS_LIVE = is_live_season()
 from hoglib.season import (detect_season, scaled_min_games, scaled_min_possessions,
                            leader_games, needs_conference_gate, NON_D1_GATE_GAMES,
                            MIN_BASELINE_SHOTS)
@@ -363,7 +365,13 @@ TEAM_STATS_SCOPE_SPECS = [
 for scope, csv_name, net_name, json_name in TEAM_STATS_SCOPE_SPECS:
     csv_full = os.path.join(PROJECT_ROOT, csv_name)
     if not os.path.exists(csv_full):
-        print(f"  {json_name:<35s} skipped (no {csv_name})")
+        # No games in this scope (yet) — don't leave last build's file live.
+        stale = os.path.join(SEASON_DATA_DIR, json_name)
+        if IS_LIVE and os.path.exists(stale):
+            os.remove(stale)
+            print(f"  {json_name:<35s} removed (no {csv_name})")
+        else:
+            print(f"  {json_name:<35s} skipped (no {csv_name})")
         continue
     net_full = os.path.join(PROJECT_ROOT, net_name)
     records = build_team_stats_json(csv_full, team_identity_df, net_full, scope)
@@ -951,6 +959,9 @@ for stats_csv_name, onoff_csv, stint_csv, team_ctx_name, assist_share_csv, min_g
     )
     if records is not None:
         write_json({"players": records, "meta": build_metadata}, out_json)
+    elif IS_LIVE and os.path.exists(os.path.join(SEASON_DATA_DIR, out_json)):
+        os.remove(os.path.join(SEASON_DATA_DIR, out_json))   # empty scope: drop last build's file
+        print(f"  {out_json:<35s} removed (no {stats_csv_name})")
 
 
 # ===========================================================================

@@ -240,6 +240,8 @@ PLAYER_STAT_SCOPES = [
 for scope_name, output_filename, scope_mask in PLAYER_STAT_SCOPES:
     scope_boxscores_df = played_boxscores_df[scope_mask]
     if scope_boxscores_df.empty:
+        if os.path.exists(output_filename):
+            os.remove(output_filename)   # don't let build_site read an old run's file
         print(f"  {output_filename}  — no games, skipped ({scope_name})")
         continue
     scope_player_stats_df = aggregate_player_stats(scope_boxscores_df)
@@ -472,6 +474,8 @@ TEAM_CONTEXT_SCOPES = [
 for scope_name, output_filename, scope_mask in TEAM_CONTEXT_SCOPES:
     scope_team_box_df = team_boxscores_df[scope_mask]
     if scope_team_box_df.empty:
+        if os.path.exists(output_filename):
+            os.remove(output_filename)   # don't let a later step read an old run's file
         print(f"  {output_filename}  — no games, skipped ({scope_name})")
         continue
     scope_context_df = build_team_context(scope_team_box_df)
@@ -491,6 +495,8 @@ TEAM_STATS_SCOPES = [
 for scope_name, output_filename, scope_mask in TEAM_STATS_SCOPES:
     scope_team_box_df = team_boxscores_df[scope_mask]
     if scope_team_box_df.empty:
+        if os.path.exists(output_filename):
+            os.remove(output_filename)   # don't let a later step read an old run's file
         print(f"  {output_filename}  — no games, skipped ({scope_name})")
         continue
     scope_team_stats_df = build_team_stats(scope_team_box_df)

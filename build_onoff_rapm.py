@@ -97,7 +97,8 @@ raw_team_boxscores = raw_team_boxscores[
 print("Loading schedule...")
 schedule_df = feeds.load_schedule(SEASON)
 schedule_df = schedule_df[schedule_df["season_type"] == REGULAR_SEASON_TYPE]
-conference_game_id_set = set(schedule_df.loc[schedule_df["conference_competition"] == True, "game_id"])
+from hoglib.scopes import league_game_ids
+conference_game_id_set = league_game_ids(schedule_df)   # drops early neutral-site events
 
 print(f"  PBP: {len(raw_play_by_play):,} plays | Players: {len(raw_player_boxscores):,} rows | Teams: {len(raw_team_boxscores):,} rows")
 

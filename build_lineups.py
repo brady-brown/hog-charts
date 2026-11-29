@@ -234,9 +234,8 @@ for _c in SUM_COLS:
 lineup_stints["lineup_key"] = lineup_stints["lineup"].apply(lambda s: tuple(sorted(s)))
 
 # Conference games (for the conference scope).
-conference_game_ids = set(
-    schedule_df.loc[schedule_df["conference_competition"] == True, "game_id"].astype(int).unique()
-)
+from hoglib import scopes as scope_sets_lib
+conference_game_ids = scope_sets_lib.league_game_ids(schedule_df)   # drops early neutral-site events
 
 
 # ---------------------------------------------------------------------------
