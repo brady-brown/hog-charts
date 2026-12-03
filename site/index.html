@@ -141,7 +141,7 @@
         `<div><b>${top[k]}</b><span>${k.toUpperCase()}</span></div>`).join("")}</div>
       <div class="hm-sub">
         <span>FG ${shoot(top.fgm, top.fga)} · 3P ${shoot(top.tpm, top.tpa)} · FT ${shoot(top.ftm, top.fta)} · ${top.min ?? "—"} MIN</span></div>
-      <div class="hm-matchup"><a href="${gameHref(top.g, season, top.pid)}">${escHtml(T(top.tid).short)} ${top.ha === "away" ? "@" : "vs"} ${escHtml(top.opp)} · ${res} →</a></div>
+      <div class="hm-matchup"><a href="${gameHref(top.g, season, top.pid)}">${escHtml(T(top.tid).short)} ${venueMark(top)} ${escHtml(top.opp)} · ${res} →</a></div>
       ${home.statlines.length > 1 ? `<div class="hm-runners">${home.statlines.slice(1).map((r, i) => `
         <div class="hm-run" data-href="${gameHref(r.g, season, r.pid)}">
           <span class="r">${i + 2}</span>

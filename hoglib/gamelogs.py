@@ -52,8 +52,13 @@ def _team_color(series):
     return values.mode().iloc[0] if not values.empty else None
 
 
-def write_game_logs(player_box, season_dir):
-    """Rebuild season_dir/games/teams/ from one season's player box scores."""
+def write_game_logs(player_box, season_dir, neutral_ids=frozenset()):
+    """Rebuild season_dir/games/teams/ from one season's player box scores.
+
+    neutral_ids: game_ids at a neutral site (hoglib.scopes.neutral_game_ids). Those
+    games keep ESPN's home/away "ha" (the box score still needs a home side) and
+    add "n": 1, so the site shows "vs" rather than "@".
+    """
     box = player_box[player_box["season_type"].isin([2, 3]) & player_box["athlete_id"].notna()].copy()
     box["played"] = ~box["did_not_play"].fillna(False).astype(bool)
     box["date"] = box["game_date"].astype(str).str[:10]
@@ -87,6 +92,7 @@ def write_game_logs(player_box, season_dir):
                 "g": int(game_id), "d": first["date"], "ha": first["home_away"],
                 "o": first["opponent_team_location"], "oid": first["opponent_team_id"],
                 "ts": first["team_score"], "os": first["opponent_team_score"], "w": int(bool(first["team_winner"])),
+                **({"n": 1} if int(game_id) in neutral_ids else {}),
                 "p": lines, "dnp": dnp,
                 "tot": [None] + [_number(played[col].sum()) for col in list(STAT_COLUMNS)[1:]],
             })
@@ -102,6 +108,25 @@ def write_game_logs(player_box, season_dir):
     print(f"  games/teams/{{team_id}}.json  {box['team_id'].nunique():,} teams, "
           f"{games_written // 2:,} games")
     write_game_index(season_dir)
+
+
+def mark_neutral_games(season_dir, neutral_ids):
+    """Add/refresh the "n" flag in an already-written season's team files (the
+    frozen past seasons, which aren't rebuilt from box scores). Returns games marked."""
+    teams_dir = os.path.join(season_dir, "games", "teams")
+    marked = 0
+    for filename in sorted(os.listdir(teams_dir)):
+        path = os.path.join(teams_dir, filename)
+        with open(path) as team_file:
+            data = json.load(team_file)
+        for g in data["games"]:
+            g.pop("n", None)
+            if int(g["g"]) in neutral_ids:
+                g["n"] = 1
+                marked += 1
+        with open(path, "w") as team_file:
+            team_file.write(json.dumps(data, separators=(",", ":"), allow_nan=False))
+    return marked // 2
 
 
 def write_game_index(season_dir):

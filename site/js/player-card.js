@@ -282,7 +282,7 @@
     status.textContent = "";
     const { shortDate, shootLine } = Games;
     const cols = ["MIN", "PTS", "REB", "AST", "STL", "BLK", "TOV", "FG", "3P", "FT"];
-    const oppCell = (g) => `${g.ha === "away" ? "@" : "vs"} ${teamLink(g.oid, g.o, season)}`;
+    const oppCell = (g) => `${venueMark(g)} ${teamLink(g.oid, g.o, season)}`;
     table.innerHTML = `<tr><th>Date</th><th>Opp</th><th>Result</th>${cols.map((c) => `<th>${c}</th>`).join("")}${live ? "<th></th>" : ""}</tr>` +
       games.map(({ g, line: l }) => `
         <tr class="pc-game" data-game="${g.g}">

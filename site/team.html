@@ -253,7 +253,7 @@ async function loadGames() {
   table.innerHTML = `<tr><th>Date</th><th class="gm-pin">Opp</th><th>Result</th>${cols.map(c => `<th>${c}</th>`).join("")}${live ? "<th></th>" : ""}</tr>` +
     games.map(g => { const t = g.totals; return `
       <tr class="gm-row" data-game="${g.g}">
-        <td>${shortDate(g.d)}</td><td class="gm-pin">${g.ha === "away" ? "@" : "vs"} ${teamLink(g.oid, g.o, SEASON)}</td>
+        <td>${shortDate(g.d)}</td><td class="gm-pin">${venueMark(g)} ${teamLink(g.oid, g.o, SEASON)}</td>
         <td><span class="${g.w ? "gm-win" : "gm-loss"}">${g.w ? "W" : "L"}</span> ${g.ts}–${g.os}</td>
         <td>${shootLine(t.fgm, t.fga)}</td><td>${shootLine(t.tpm, t.tpa)}</td><td>${shootLine(t.ftm, t.fta)}</td>
         <td>${t.reb ?? "—"}</td><td>${t.ast ?? "—"}</td><td>${t.tov ?? "—"}</td><td>${t.stl ?? "—"}</td><td>${t.blk ?? "—"}</td>

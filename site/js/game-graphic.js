@@ -186,7 +186,7 @@
     ctx.fillStyle = P.card; ctx.fill();
     let gx = PAD + 26;
     ctx.fillStyle = P.muted; ctx.font = "700 28px Inter";
-    const at = game.ha === "away" ? "@" : "vs";
+    const at = venueMark(game);
     ctx.fillText(at, gx, gy + 53);
     gx += ctx.measureText(at).width + 14;
     if (oppLogo) { drawContain(ctx, oppLogo, gx, gy + 20, 44); gx += 56; }

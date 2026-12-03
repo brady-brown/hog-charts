@@ -63,6 +63,13 @@ def league_game_ids(schedule_df):
     return set(sched.loc[flagged, "game_id"].astype(int).unique())
 
 
+def neutral_game_ids(schedule_df):
+    """game_ids played at a neutral site. ESPN's box scores still label one team
+    home and the other away in those games; only the schedule knows."""
+    sched = schedule_df.dropna(subset=["game_id"])
+    return set(sched.loc[sched["neutral_site"].fillna(False).astype(bool), "game_id"].astype(int))
+
+
 def game_id_sets(schedule_df):
     """Partition a season schedule DataFrame into ScopeSets (all fields are sets of int game_ids)."""
     sched = schedule_df

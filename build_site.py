@@ -71,6 +71,7 @@ from hoglib.zones import (ZONE_NAMES, ZONE_NAME_TO_INDEX, THREE_POINT_ZONES,
 # NaN-safe JSON sanitizing + slugify now live in hoglib.io (shared, must not drift).
 from hoglib.careers import CAREER_KEYS, write_career_shards
 from hoglib.gamelogs import write_game_logs, write_upcoming
+from hoglib.scopes import neutral_game_ids
 from hoglib.io import sanitize_for_json, slugify
 
 
@@ -301,8 +302,8 @@ def build_team_stats_json(csv_path, identity_df, net_ratings_csv_path, scope):
     # Scope-specific opponent-adjusted ratings (net/off/def/sos).
     if os.path.exists(net_ratings_csv_path):
         scope_net = pd.read_csv(net_ratings_csv_path)
-        df = df.merge(scope_net[["team_id", "off_eff", "def_eff", "net_eff", "sos"]],
-                      on="team_id", how="left")
+        rating_cols = [c for c in ["team_id", "off_eff", "def_eff", "net_eff", "sos", "pace"] if c in scope_net]
+        df = df.merge(scope_net[rating_cols].rename(columns={"pace": "pace_adj"}), on="team_id", how="left")
     else:
         print(f"    (no {os.path.basename(net_ratings_csv_path)} — ratings left blank)")
         for col in ("off_eff", "def_eff", "net_eff", "sos"):
@@ -344,6 +345,9 @@ def build_team_stats_json(csv_path, identity_df, net_ratings_csv_path, scope):
     df["ppp"]     = np.round(100 * _sdiv(df["pts"], df["poss"]), 1)
     df["opp_ppp"] = np.round(100 * _sdiv(df["opp_pts"], df["opp_poss"]), 1)
     df["pace"]    = np.round(_sdiv(df["poss"] + df["opp_poss"], 2 * g), 1)
+    # Opponent-adjusted tempo where the scope's solve has one (teams with a D-I game).
+    if "pace_adj" in df:
+        df["pace"] = df["pace_adj"].round(1).fillna(df["pace"])
 
     df["games"] = g.astype("Int64")
 
@@ -1557,7 +1561,8 @@ print("\n  Done. Serve site/ with: python -m http.server 8000 --directory site")
 # games/ — live-season game logs + box scores for the player card's Games tab
 # ===========================================================================
 from hoglib import feeds   # cached by build_ingest.py (step 0)
-write_game_logs(feeds.load_player_box(SEASON), SEASON_DATA_DIR)
+write_game_logs(feeds.load_player_box(SEASON), SEASON_DATA_DIR,
+                neutral_ids=neutral_game_ids(feeds.load_schedule(SEASON)))
 write_upcoming(feeds.load_schedule(SEASON), SEASON_DATA_DIR)
 # Model vs. market log (cumulative; reads predictor.json + upcoming.json above).
 from hoglib.lines import write_line_log

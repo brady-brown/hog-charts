@@ -51,7 +51,7 @@ def _statlines(teams_dir, day, top=8):
                 lines.append({
                     "pid": line[0], "name": data["roster"][str(line[0])][0],
                     "pos": data["roster"][str(line[0])][1], "tid": team_id, "team": data["t"],
-                    "g": g["g"], "oid": g["oid"], "opp": g["o"], "ha": g["ha"],
+                    "g": g["g"], "oid": g["oid"], "opp": g["o"], "ha": g["ha"], "n": g.get("n", 0),
                     "ts": g["ts"], "os": g["os"], "w": g["w"],
                     "score": sum(stat[k] for k in STAT_KEYS), **stat,
                 })

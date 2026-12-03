@@ -118,6 +118,9 @@ const teamGameChartHref = (team, game) => `team-game-chart.html?${qs({ team, gam
 // and highlights his box-score row. Every game list on the site opens this.
 const gameHref = (game, season, player) => `games.html?${qs({ game, season, player })}`;
 
+// "@" before a road opponent, "vs" at home or on a neutral floor (game-file "n": 1).
+const venueMark = (g) => (g.ha === "away" && !g.n ? "@" : "vs");
+
 function escHtml(s) {
   return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }

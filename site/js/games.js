@@ -89,7 +89,7 @@
   // ── formatting ────────────────────────────────────────────────────────────
   const shootLine = (made, att) => (att ? `${made}-${att}` : "—");
   const shortDate = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  const opponentLabel = (g) => `${g.ha === "away" ? "@" : "vs"} ${g.o ?? "—"}`;
+  const opponentLabel = (g) => `${venueMark(g)} ${g.o ?? "—"}`;
   const v = (x) => x ?? "—";
 
   // ── box score ─────────────────────────────────────────────────────────────

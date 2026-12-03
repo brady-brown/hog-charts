@@ -43,7 +43,7 @@ print("Loading schedule…")
 from hoglib import feeds  # cached by build_ingest.py (step 0)
 season_schedule_df = feeds.load_schedule(SEASON)
 
-from hoglib.scopes import game_id_sets
+from hoglib.scopes import game_id_sets, neutral_game_ids
 _scopes = game_id_sets(season_schedule_df)
 conference_game_ids = _scopes.conf_competition
 print(f"  {len(conference_game_ids):,} conference game IDs")
@@ -426,20 +426,49 @@ def build_scope_net_ratings(scope_team_box_df, blend_prior=False):
                              ignore_index=True)
     net_eff_by_team = adjusted.set_index("team_id")["net_eff"].astype(float)
 
-    vs_rated = games[games["opponent_team_id"].isin(net_eff_by_team.index)].copy()
-    vs_rated["opp_net_eff"] = vs_rated["opponent_team_id"].map(net_eff_by_team)
+    # SOS: opponents' Net, adjusted for where the game was played. A road opponent
+    # counts SOS_HOME_EDGE_PTS harder, a home opponent that much easier, a
+    # neutral-site opponent as rated. Points become per-100 at the scope's pace.
+    location = np.where(games["game_id"].isin(NEUTRAL_GAME_IDS), "neutral", games["team_home_away"])
+    possessions = (games["field_goals_attempted"] + 0.44 * games["free_throws_attempted"]
+                   - games["offensive_rebounds"] + games["turnovers"])
+    home_edge = SOS_HOME_EDGE_PTS / possessions.mean() * 100 if len(games) else 0.0
+    vs_rated = games.assign(location=location)
+    vs_rated = vs_rated[vs_rated["opponent_team_id"].isin(net_eff_by_team.index)].copy()
+    vs_rated["opp_net_eff"] = (vs_rated["opponent_team_id"].map(net_eff_by_team)
+                               + vs_rated["location"].map({"home": -home_edge, "away": home_edge}).fillna(0.0))
     sos_per_team = vs_rated.groupby("team_id")["opp_net_eff"].mean().rename("sos")
 
-    out = adjusted[["team_id", "off_eff", "def_eff", "net_eff"]].merge(
-        sos_per_team, on="team_id", how="left"
-    )
-    return out.round({"off_eff": 1, "def_eff": 1, "net_eff": 1, "sos": 1})
+    out = (adjusted[["team_id", "off_eff", "def_eff", "net_eff"]]
+           .merge(sos_per_team, on="team_id", how="left")
+           .merge(adjusted_pace(games.assign(possessions=possessions)), on="team_id", how="left"))
+    return out.round({"off_eff": 1, "def_eff": 1, "net_eff": 1, "sos": 1, "pace": 1})
+
+
+def adjusted_pace(games, iterations=50):
+    """Opponent-adjusted tempo (possessions per 40), KenPom-style: a game's pace is
+    modeled as team_tempo × opponent_tempo / league_tempo, solved over D-I vs D-I
+    games. Playing a fast opponent stops inflating your own number, and vice versa.
+    Teams without a D-I game get no value (Team Stats falls back to raw pace)."""
+    d1 = games[games["team_id"].isin(D1_TEAM_IDS) & games["opponent_team_id"].isin(D1_TEAM_IDS)]
+    if d1.empty:
+        return pd.DataFrame(columns=["team_id", "pace"])
+    game_pace = d1.groupby("game_id")["possessions"].transform("mean")   # both teams' estimate
+    league = game_pace.mean()
+    tempo = game_pace.groupby(d1["team_id"]).mean()
+    for _ in range(iterations):
+        implied = game_pace * league / d1["opponent_team_id"].map(tempo)
+        tempo = implied.groupby(d1["team_id"]).mean()
+        tempo *= league / tempo.mean()                                    # keep the league average fixed
+    return tempo.rename("pace").rename_axis("team_id").reset_index()
 
 
 # The live season blends with last season; past-season regens stay on their own games.
 IS_LIVE_SEASON = not os.environ.get("OVERRIDE_SEASON")
 D1_TEAM_IDS = {int(team_id) for team_id, label in team_conference_label_map.items() if label}
 PRIOR_FADE_GAMES = 5    # same mark that clears the early-season note on Team Stats
+SOS_HOME_EDGE_PTS = 3.5  # typical D-I home-court edge; SOS shifts each opponent by it
+NEUTRAL_GAME_IDS = neutral_game_ids(season_schedule_df)
 _prior_season_ratings = None
 
 print("Loading team box scores for opponent context…")
