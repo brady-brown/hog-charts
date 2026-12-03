@@ -179,6 +179,43 @@ def write_game_index(season_dir):
     print(f"  games/index.json  {len(rows):,} games")
 
 
+def write_schedule(schedule, season_dir):
+    """season_dir/games/schedule.json — every game still to be played this season,
+    for the full schedule on the team page's Games tab (finals come from the team
+    files). ESPN's schedule runs through the regular season; postseason games
+    appear as they're scheduled. Postponed/canceled games are left out.
+      games: [[game_id, date, start_iso, away_id, home_id, neutral, tbd, broadcast]]
+      teams: {team_id: short}   school name, for opponents without a team file
+    """
+    games_dir = os.path.join(season_dir, "games")
+    os.makedirs(games_dir, exist_ok=True)
+    finals = set()
+    index_path = os.path.join(games_dir, "index.json")
+    if os.path.exists(index_path):
+        with open(index_path) as index_file:
+            finals = {row[0] for row in json.load(index_file)["games"]}
+    s = schedule[schedule["status_type_state"].astype("string").isin(["pre", "in"])
+                 & schedule["home_id"].notna() & schedule["away_id"].notna() & schedule["game_id"].notna()]
+    s = s[~s["game_id"].astype("int64").isin(finals)].sort_values(["game_date_time", "game_id"])
+    rows, teams = [], {}
+    for _, g in s.iterrows():
+        start = _text(g["game_date_time"])
+        # The local (Eastern) start's date, so a 9 PM tip isn't filed under the next UTC day.
+        day = pd.to_datetime(start[:10] if start else _text(g["game_date"]), errors="coerce")
+        if pd.isna(day):
+            continue
+        for side in ("away", "home"):
+            teams.setdefault(str(int(g[f"{side}_id"])), _text(g[f"{side}_location"]) or _text(g[f"{side}_display_name"]))
+        rows.append([int(g["game_id"]), day.date().isoformat(), start.replace(" ", "T") if start else None,
+                     int(g["away_id"]), int(g["home_id"]),
+                     int(bool(g["neutral_site"])) if pd.notna(g["neutral_site"]) else 0,
+                     int((_text(g["status_type_detail"]) or "").upper().endswith("TBD")), _text(g.get("broadcast"))])
+    with open(os.path.join(games_dir, "schedule.json"), "w") as out:
+        out.write(json.dumps(sanitize_for_json({"teams": teams, "games": rows}),
+                             separators=(",", ":"), allow_nan=False))
+    print(f"  games/schedule.json  {len(rows):,} games")
+
+
 def _text(value):
     return None if value is None or pd.isna(value) or str(value) == "" else str(value)
 
@@ -239,7 +276,7 @@ def write_upcoming(schedule, season_dir, today=None, max_days=21):
             rows.append([
                 int(g["game_id"]), g["day"].isoformat(), start.replace(" ", "T") if start else None,
                 int(g["away_id"]), int(g["home_id"]), int(bool(g["neutral_site"])) if pd.notna(g["neutral_site"]) else 0,
-                int((_text(g["status_type_detail"]) or "").upper() == "TBD"),
+                int((_text(g["status_type_detail"]) or "").upper().endswith("TBD")),
                 _text(g.get("broadcast")), venue or None,
                 _text(g.get("odds_provider")), _text(g.get("odds_details")),
                 _number(g.get("odds_home_spread")), _number(g.get("odds_over_under")),

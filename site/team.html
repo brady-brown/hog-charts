@@ -53,6 +53,9 @@
     .gm-tbl td.tp-player { display:flex; align-items:center; gap:8px; font-weight:700; }
     .gm-tbl td.tp-player img { width:28px; height:28px; border-radius:50%; object-fit:cover; object-position:top; background:var(--card2); }
     @media (max-width:700px) { .gm-tbl td.tp-player img { display:none; } .gm-tbl td.tp-player { display:table-cell; } }
+    .gm-tbl tr.gm-ahead td { color:var(--muted); }
+    .gm-tbl tr.gm-ahead:not([data-game]) { cursor:default; }
+    .gm-tbl td.gm-tv { text-align:left; }
     .tp-frame { width:100%; border:none; display:block; min-height:400px; }
     #tp-density .js-plotly-plot { border-radius:10px; overflow:hidden; }
   </style>
@@ -243,22 +246,43 @@ async function loadGames() {
   const status = document.getElementById("tp-games-status");
   const table = document.getElementById("tp-games-tbl");
   status.textContent = "Loading…"; table.innerHTML = "";
-  const file = await Games.teamFile(SEASON, TEAM_ID);
-  const games = [...(file?.games ?? [])].reverse();
-  if (!games.length) { status.textContent = "No games yet."; return; }
+  const live = SEASON === CUR_SEASON;
+  // Live season: the rest of the schedule (games/schedule.json) follows the finals.
+  // Games inside upcoming.json's window have a preview page on the Games tab.
+  const [file, schedule, upcoming] = await Promise.all([
+    Games.teamFile(SEASON, TEAM_ID),
+    live ? loadJSON(`data/${SEASON}/games/schedule.json`) : null,
+    live ? loadJSON(`data/${SEASON}/games/upcoming.json`) : null,
+  ]);
+  const played = file?.games ?? [];
+  const playedIds = new Set(played.map(g => g.g));
+  const previewIds = new Set((upcoming?.games ?? []).map(r => r[0]));
+  const ahead = (schedule?.games ?? [])
+    .filter(([g, , , away, home]) => (away === TEAM_ID || home === TEAM_ID) && !playedIds.has(g))
+    .map(([g, d, start, away, home, neutral, tbd, tv]) => {
+      const oid = away === TEAM_ID ? home : away;
+      return { g, d, start, tbd, tv, oid, o: schedule.teams?.[oid] ?? "", ha: away === TEAM_ID ? "away" : "home", n: neutral };
+    });
+  if (!played.length && !ahead.length) { status.textContent = "No games yet."; return; }
   status.textContent = "";
   const { shortDate, shootLine } = Games;
-  const live = SEASON === CUR_SEASON;
   const cols = ["FG", "3P", "FT", "REB", "AST", "TOV", "STL", "BLK"];
+  const tipTime = (u) => u.tbd || !u.start ? "TBD"
+    : new Date(u.start).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
   table.innerHTML = `<tr><th>Date</th><th class="gm-pin">Opp</th><th>Result</th>${cols.map(c => `<th>${c}</th>`).join("")}${live ? "<th></th>" : ""}</tr>` +
-    games.map(g => { const t = g.totals; return `
+    played.map(g => { const t = g.totals; return `
       <tr class="gm-row" data-game="${g.g}">
         <td>${shortDate(g.d)}</td><td class="gm-pin">${venueMark(g)} ${teamLink(g.oid, g.o, SEASON)}</td>
         <td><span class="${g.w ? "gm-win" : "gm-loss"}">${g.w ? "W" : "L"}</span> ${g.ts}–${g.os}</td>
         <td>${shootLine(t.fgm, t.fga)}</td><td>${shootLine(t.tpm, t.tpa)}</td><td>${shootLine(t.ftm, t.fta)}</td>
         <td>${t.reb ?? "—"}</td><td>${t.ast ?? "—"}</td><td>${t.tov ?? "—"}</td><td>${t.stl ?? "—"}</td><td>${t.blk ?? "—"}</td>
         ${live ? `<td>${chartLink(teamGameChartHref(TEAM_ID, g.g), "Team shot chart")}</td>` : ""}
-      </tr>`; }).join("");
+      </tr>`; }).join("") +
+    ahead.map(u => `
+      <tr class="gm-row gm-ahead"${previewIds.has(u.g) ? ` data-game="${u.g}"` : ""}>
+        <td>${shortDate(u.d)}</td><td class="gm-pin">${venueMark(u)} ${teamLink(u.oid, u.o, SEASON)}</td>
+        <td>${tipTime(u)}</td><td colspan="${cols.length + 1}" class="gm-tv">${escHtml(u.tv ?? "")}</td>
+      </tr>`).join("");
   // A game opens its page on the Games tab — the same view everywhere on the site.
   table.onclick = e => {
     const gameId = e.target.closest("tr.gm-row")?.dataset.game;
