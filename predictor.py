@@ -148,8 +148,88 @@ def regress_three_point_shooting(team_game_df, k_off=600, k_def=1500):
     return df.drop(columns='_opp_adj')
 
 
+def opponent_adjusted_pace(team_game_df, iterations=30):
+    """Opponent-adjusted tempo per team (possessions per 40), KenPom-style: a game's
+    pace is modeled as team_tempo x opponent_tempo / league_tempo and solved over every
+    game, so a slow team's number isn't dragged up by fast opponents (and vice versa).
+    Same possession estimate as TempoPredictor._compute_team_pace."""
+    df = team_game_df[['game_id', 'team_id', 'opponent_team_id']].copy()
+    df['poss'] = (team_game_df['field_goals_attempted'] + 0.44 * team_game_df['free_throws_attempted']
+                  - team_game_df['offensive_rebounds'] + team_game_df['turnovers'])
+    df['game_pace'] = df.groupby('game_id')['poss'].transform('mean')   # both teams' estimate
+    league = df['game_pace'].mean()
+    tempo = df.groupby('team_id')['game_pace'].mean()
+    for _ in range(iterations):
+        opp = df['opponent_team_id'].map(tempo).fillna(league)
+        tempo = (df['game_pace'] * league / opp).groupby(df['team_id']).mean()
+        tempo *= league / df['team_id'].map(tempo).mean()   # game-weighted, so 1-game non-D-I teams don't skew it
+    return tempo
+
+
+def recency_weights(game_dates, as_of, recency):
+    """Per-game weight by age (days before as_of). recency = {"half_life": d,
+    "full_days": f (default 0), "floor": w (default 0)}: games within f days count
+    fully, then the weight halves every d days, never below w."""
+    age = (pd.Timestamp(as_of) - pd.to_datetime(game_dates)).dt.days.clip(lower=0).to_numpy(float)
+    over = np.clip(age - recency.get('full_days', 0), 0, None)
+    return np.maximum(0.5 ** (over / recency['half_life']), recency.get('floor', 0.0))
+
+
+def regress_free_throw_shooting(team_game_df, k_off=300, k_def=None):
+    """Re-score every game as if each team shot its *expected* FT%.
+
+    Same idea as regress_three_point_shooting. A team's own FT% is mostly skill
+    but noisy over small samples; opponents' FT% against a defense is almost all
+    luck (KenPom: defense explains ~1.5% of it). Over the games passed in:
+
+      own rate   = (FTM + k_off * lg) / (FTA + k_off)
+      allowed    = (opp FTM + k_def * lg) / (opp FTA + k_def)   k_def=None → lg (all luck)
+      expected   = lg + (own - lg) + (allowed - lg)
+      team_score = team_score - FTM + FTA * expected
+
+    and opponent_team_score is the opponent row's adjusted score.
+    """
+    df = team_game_df.copy()
+    made = pd.to_numeric(df['free_throws_made'], errors='coerce').fillna(0)
+    att = pd.to_numeric(df['free_throws_attempted'], errors='coerce').fillna(0)
+    league = made.sum() / max(att.sum(), 1)
+    shots = pd.DataFrame({'team_id': df['team_id'], 'opp': df['opponent_team_id'], 'm': made, 'a': att})
+    own = shots.groupby('team_id')[['m', 'a']].sum()
+    own_rate = (own['m'] + k_off * league) / (own['a'] + k_off)
+    expected = league + (df['team_id'].map(own_rate).fillna(league) - league)
+    if k_def is not None:
+        allowed = shots.groupby('opp')[['m', 'a']].sum()
+        allowed_rate = (allowed['m'] + k_def * league) / (allowed['a'] + k_def)
+        expected = expected + (df['opponent_team_id'].map(allowed_rate).fillna(league) - league)
+    df['team_score'] = df['team_score'] + (att * expected - made)
+    adjusted = df[['game_id', 'team_id', 'team_score']].rename(
+        columns={'team_id': 'opponent_team_id', 'team_score': '_opp_adj'})
+    df = df.merge(adjusted, on=['game_id', 'opponent_team_id'], how='left')
+    df['opponent_team_score'] = df['_opp_adj'].fillna(df['opponent_team_score'])
+    return df.drop(columns='_opp_adj')
+
+
+def cap_blowout_margins(team_game_df, cap, beyond=0.0):
+    """Limit how much a lopsided margin counts toward the ratings.
+
+    Each game's margin past `cap` points counts at `beyond` per point (0 = hard
+    cap, 0.5 = half credit — roughly Torvik's garbage-time treatment). The game's
+    total points are kept, so pace/scoring level are unchanged; only the split
+    moves. Both rows of a game get mirror-image scores.
+    """
+    df = team_game_df.copy()
+    team = pd.to_numeric(df['team_score'], errors='coerce')
+    opp = pd.to_numeric(df['opponent_team_score'], errors='coerce')
+    margin, total = team - opp, team + opp
+    over = margin.abs() - cap
+    capped = np.where(over > 0, np.sign(margin) * (cap + over * beyond), margin)
+    df['team_score'] = (total + capped) / 2
+    df['opponent_team_score'] = (total - capped) / 2
+    return df
+
+
 def calculate_adjusted_efficiency(team_game_df, raw_efficiency_ratings, iterations=10,
-                                  opponent_prior=None, fade_games=None):
+                                  opponent_prior=None, fade_games=None, recency=None, as_of=None):
     """Iteratively adjust efficiency ratings for opponent quality.
 
     Each iteration recomputes each game's offensive/defensive efficiency and
@@ -171,12 +251,17 @@ def calculate_adjusted_efficiency(team_game_df, raw_efficiency_ratings, iteratio
                                        winner keeps nearly the whole margin). Once every
                                        team has fade_games games it's the plain solve.
                                        Omitted (the predictor): unchanged behaviour.
+    recency, as_of         : dict|None, date  Weight each game by its age on as_of
+                                       (recency_weights) when averaging a team's
+                                       per-game adjusted efficiencies. None = equal.
 
     Returns
     -------
     DataFrame with columns: season, team_id, off_eff, def_eff, net_eff.
     """
     current_ratings = raw_efficiency_ratings[['season', 'team_id', 'off_eff', 'def_eff']].copy()
+    weights = (recency_weights(team_game_df['game_date'], as_of, recency)
+               if recency else np.ones(len(team_game_df)))
     anchored = opponent_prior is not None and fade_games
     if anchored:
         games_played = team_game_df.groupby(['season', 'team_id']).size().to_dict()
@@ -187,7 +272,7 @@ def calculate_adjusted_efficiency(team_game_df, raw_efficiency_ratings, iteratio
             .to_dict('index')
         )
         game_adjustments = []
-        for _, game_row in team_game_df.iterrows():
+        for (_, game_row), game_weight in zip(team_game_df.iterrows(), weights):
             opponent_key    = (game_row['season'], game_row['opponent_team_id'])
             opponent_rating = current_ratings_by_team_season.get(
                 opponent_key, {'off_eff': 100, 'def_eff': 100}
@@ -221,13 +306,16 @@ def calculate_adjusted_efficiency(team_game_df, raw_efficiency_ratings, iteratio
                 'team_id': game_row['team_id'],
                 'adjusted_off_per_game': adjusted_offense,
                 'adjusted_def_per_game': adjusted_defense,
+                'w': game_weight,
             })
 
-        adjusted_df = (
-            pd.DataFrame(game_adjustments)
-            .groupby(['season', 'team_id'])
-            .mean().reset_index()
-        )
+        per_game = pd.DataFrame(game_adjustments)
+        for col in ('adjusted_off_per_game', 'adjusted_def_per_game'):
+            per_game[col] = per_game[col] * per_game['w']
+        adjusted_df = per_game.groupby(['season', 'team_id']).sum().reset_index()
+        for col in ('adjusted_off_per_game', 'adjusted_def_per_game'):
+            adjusted_df[col] = adjusted_df[col] / adjusted_df['w']
+        adjusted_df = adjusted_df.drop(columns='w')
         current_ratings = current_ratings[['season', 'team_id']].merge(
             adjusted_df, on=['season', 'team_id']
         )
@@ -738,6 +826,17 @@ class TempoPredictor(IsotonicPredictor):
     #   fixes b=1, c=0 (only the up/down shift by returning share).
     PROJECTION_SEASONS = range(2021, 2027)
     SOLVE_CACHE_DIR = None      # set by line_study.py --fast
+    # Recency weighting of this season's games in the rating solve (KenPom, Torvik,
+    # Haslametrics all weight recent games more). None = every game counts equally.
+    # {"half_life": days, "full_days": days at full weight first, "floor": min weight}
+    RECENCY = None
+
+    def _recency_tag(self):
+        r = self.RECENCY
+        if not r:
+            return ""
+        return f"_rec{r['half_life']:g}" + (f"f{r['full_days']:g}" if r.get('full_days') else "") \
+               + (f"m{r['floor']:g}" if r.get('floor') else "")
     _roster_cache = {}
     _ratings_cache = {}
     _freshman_cache = {}
@@ -807,7 +906,7 @@ class TempoPredictor(IsotonicPredictor):
         return out
 
     def _season_ratings_cached(self, season):
-        key = (self.THREE_PT_REGRESSION, season)
+        key = (self._rating_key(), season)
         if key not in self._ratings_cache:
             TempoPredictor._ratings_cache[key] = self._season_ratings(season)
         return self._ratings_cache[key]
@@ -831,7 +930,7 @@ class TempoPredictor(IsotonicPredictor):
         for s in self.PROJECTION_SEASONS:
             if s == exclude:
                 continue
-            ck = (self.THREE_PT_REGRESSION, bool(self.RETURNING_PRIOR.get('transfers')),
+            ck = (self._rating_key(), bool(self.RETURNING_PRIOR.get('transfers')),
                   self.RETURNING_PRIOR.get('transfer_cap'), bool(self.RETURNING_PRIOR.get('history')),
                   bool(self.RETURNING_PRIOR.get('elite')), bool(self.RETURNING_PRIOR.get('freshmen')), s)
             if ck not in self._projection_rows:
@@ -890,11 +989,54 @@ class TempoPredictor(IsotonicPredictor):
             k = self.PRIOR_GAMES
         return adjusted, k
 
+    # Blowout handling in the rating solve (cap_blowout_margins): {"cap": points,
+    # "beyond": credit per point past the cap}. None = margins count in full.
+    BLOWOUT = None
+    # Free-throw luck in the rating solve (regress_free_throw_shooting): (k_off, k_def),
+    # k_def None = opponents' FT% treated as pure luck. None = actual free throws.
+    FT_REGRESSION = None
+    # Team pace for spreads/totals: None = raw possessions per game (live). "avg" =
+    # opponent-adjusted tempo (opponent_adjusted_pace), game pace = mean of the two;
+    # "mult" = adjusted tempo combined KenPom-style, t1 x t2 / league. "multtotal" =
+    # "avg" for the spread, "mult" for the projected total.
+    ADJ_PACE = None
+
+    def _team_pace(self, team_game_df):
+        if self.ADJ_PACE:
+            return opponent_adjusted_pace(team_game_df)
+        return self._compute_team_pace(team_game_df)
+
+    def _game_pace(self, pace1, pace2, league, total=False):
+        if self.ADJ_PACE == "mult" or (total and self.ADJ_PACE == "multtotal"):
+            return pace1 * pace2 / league
+        return (pace1 + pace2) / 2
+
+    def _pace_tag(self):
+        return f"_pace{self.ADJ_PACE}" if self.ADJ_PACE else ""
+
+    def _rating_key(self):
+        """Everything that changes the rating input — part of every ratings cache key."""
+        b = self.BLOWOUT
+        return (self.THREE_PT_REGRESSION, (b['cap'], b.get('beyond', 0.0)) if b else None,
+                self.FT_REGRESSION)
+
+    def _ft_tag(self):
+        f = self.FT_REGRESSION
+        return f"_ft{f[0]:g}" + ("" if f[1] is None else f"-{f[1]:g}") if f else ""
+
+    def _blowout_tag(self):
+        b = self.BLOWOUT
+        return f"_bo{b['cap']:g}" + (f"x{b['beyond']:g}" if b.get('beyond') else "") if b else ""
+
     def _rating_input(self, game_df):
         """The game rows efficiency ratings are solved from."""
-        if self.THREE_PT_REGRESSION is None:
-            return game_df
-        return regress_three_point_shooting(game_df, *self.THREE_PT_REGRESSION)
+        if self.THREE_PT_REGRESSION is not None:
+            game_df = regress_three_point_shooting(game_df, *self.THREE_PT_REGRESSION)
+        if self.FT_REGRESSION is not None:
+            game_df = regress_free_throw_shooting(game_df, *self.FT_REGRESSION)
+        if self.BLOWOUT:
+            game_df = cap_blowout_margins(game_df, self.BLOWOUT['cap'], self.BLOWOUT.get('beyond', 0.0))
+        return game_df
 
     def __init__(self):
         super().__init__()
@@ -1072,7 +1214,7 @@ class TempoPredictor(IsotonicPredictor):
             prior_rating_df, calculate_efficiency(prior_rating_df)
         )
         prior_season_efficiency, prior_k = self._prior_adjustment(prior_season_efficiency, season)
-        prior_season_pace       = self._compute_team_pace(prior_season_game_df)
+        prior_season_pace       = self._team_pace(prior_season_game_df)
         league_avg_pace         = self._compute_league_avg_pace(prior_season_game_df)
         prior_home_adv_dict, league_home_adv = self._compute_home_adv(prior_season_game_df, fix=self.HOME_ADV_FIX)
 
@@ -1086,7 +1228,8 @@ class TempoPredictor(IsotonicPredictor):
             three = self.THREE_PT_REGRESSION
             solve_cache_path = os.path.join(
                 self.SOLVE_CACHE_DIR,
-                f"solves_{season}_{refit}_{'none' if not three else f'{three[0]}-{three[1]}'}.pkl")
+                f"solves_{season}_{refit}_{'none' if not three else f'{three[0]}-{three[1]}'}"
+                f"{self._recency_tag()}{self._blowout_tag()}{self._ft_tag()}.pkl")
             if os.path.exists(solve_cache_path):
                 with open(solve_cache_path, 'rb') as handle:
                     solve_cache = pickle.load(handle)
@@ -1113,7 +1256,8 @@ class TempoPredictor(IsotonicPredictor):
                 else:
                     rating_df = self._rating_input(games_before)
                     current_raw_efficiency = calculate_adjusted_efficiency(
-                        rating_df, calculate_efficiency(rating_df)
+                        rating_df, calculate_efficiency(rating_df),
+                        recency=self.RECENCY, as_of=current_month.start_time
                     )
                     solve_cache[month_index], solve_cache_dirty = current_raw_efficiency, True
                 games_played_per_team = games_before.groupby('team_id').size()
@@ -1121,7 +1265,7 @@ class TempoPredictor(IsotonicPredictor):
                     current_raw_efficiency, prior_season_efficiency,
                     games_played_per_team.reset_index(name='n'), prior_games=prior_k
                 )
-                current_season_pace = self._compute_team_pace(games_before)
+                current_season_pace = self._team_pace(games_before)
 
                 def _blended_pace(team_id,
                                   _curr=current_season_pace,
@@ -1157,7 +1301,7 @@ class TempoPredictor(IsotonicPredictor):
 
                 net_efficiency_diff = (efficiency_lookup.loc[team1_id]['net_eff']
                                        - efficiency_lookup.loc[team2_id]['net_eff'])
-                expected_pace = (_blended_pace(team1_id) + _blended_pace(team2_id)) / 2
+                expected_pace = self._game_pace(_blended_pace(team1_id), _blended_pace(team2_id), league_avg_pace)
                 pace_factor   = expected_pace / league_avg_pace
                 tempo_adj     = net_efficiency_diff * pace_factor
 
@@ -1174,9 +1318,11 @@ class TempoPredictor(IsotonicPredictor):
 
                 # Raw projected total, exactly as js/predict.js projScores builds it.
                 team1_eff, team2_eff = efficiency_lookup.loc[team1_id], efficiency_lookup.loc[team2_id]
+                total_pace = self._game_pace(_blended_pace(team1_id), _blended_pace(team2_id),
+                                             league_avg_pace, total=True)
                 projected_total = ((team1_eff['off_eff'] + team2_eff['def_eff'] - league_def_eff)
                                    + (team2_eff['off_eff'] + team1_eff['def_eff'] - league_def_eff)) \
-                                  / 100 * expected_pace
+                                  / 100 * total_pace
 
                 training_rows.append({
                     'game_id':     game_row['game_id'],
@@ -1285,8 +1431,11 @@ class TempoPredictor(IsotonicPredictor):
             prior_rating_df, calculate_efficiency(prior_rating_df)
         )
         prior_season_efficiency, prior_k = self._prior_adjustment(prior_season_efficiency, current_season)
+        # Ratings are for the day after the last game in the data (the nightly's "today").
+        rating_day = pd.to_datetime(current_rating_df['game_date']).max() + pd.Timedelta(days=1)
         current_raw_efficiency  = calculate_adjusted_efficiency(
-            current_rating_df, calculate_efficiency(current_rating_df)
+            current_rating_df, calculate_efficiency(current_rating_df),
+            recency=self.RECENCY, as_of=rating_day
         )
         game_counts_per_team = current_season_game_df.groupby('team_id').size()
         blended_efficiency   = blend_efficiency_ratings(
@@ -1306,8 +1455,8 @@ class TempoPredictor(IsotonicPredictor):
         # Pace
         self.current_pace = {}
         self.home_adv     = {}
-        prior_season_pace    = self._compute_team_pace(prior_season_game_df)
-        current_season_pace  = self._compute_team_pace(current_season_game_df)
+        prior_season_pace    = self._team_pace(prior_season_game_df)
+        current_season_pace  = self._team_pace(current_season_game_df)
         self._league_avg_pace = self._compute_league_avg_pace(prior_season_game_df)
 
         for team_id in set(current_season_pace.index) | set(prior_season_pace.index):
@@ -1372,7 +1521,7 @@ class TempoPredictor(IsotonicPredictor):
         net_efficiency_diff = team1_efficiency['net_eff'] - team2_efficiency['net_eff']
         team1_pace          = self.current_pace.get(team1_id, self._league_avg_pace)
         team2_pace          = self.current_pace.get(team2_id, self._league_avg_pace)
-        expected_pace       = (team1_pace + team2_pace) / 2
+        expected_pace       = self._game_pace(team1_pace, team2_pace, self._league_avg_pace)
         pace_factor         = expected_pace / self._league_avg_pace
         tempo_adj           = net_efficiency_diff * pace_factor
 

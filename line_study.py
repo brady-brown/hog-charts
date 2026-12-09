@@ -117,7 +117,7 @@ def season_conferences(season):
 
 
 def build(refresh=False, three_point=None, prior_games=None, returning=None, fast=False,
-          neutral_fix=False, home_adv_fix=False):
+          neutral_fix=False, home_adv_fix=False, recency=None, blowout=None, free_throw=None, adj_pace=None):
     """three_point=(k_off, k_def) rates teams on 3P%-regressed scores.
     prior_games: k in last season's weight k/(n+k) (default 7).
     returning: {"floor": f, "scale_k": bool} — regress last season by roster turnover."""
@@ -125,6 +125,10 @@ def build(refresh=False, three_point=None, prior_games=None, returning=None, fas
     predictor = TempoPredictor()
     predictor.THREE_PT_REGRESSION = three_point
     predictor.NEUTRAL_FIX, predictor.HOME_ADV_FIX = neutral_fix, home_adv_fix
+    predictor.RECENCY = recency
+    predictor.BLOWOUT = blowout
+    predictor.FT_REGRESSION = free_throw
+    predictor.ADJ_PACE = adj_pace
     if fast:
         predictor.SOLVE_CACHE_DIR = SOLVE_DIR
     if prior_games is not None:
@@ -133,7 +137,7 @@ def build(refresh=False, three_point=None, prior_games=None, returning=None, fas
     tag = f"_3pt{three_point[0]}-{three_point[1]}" if three_point else ""
     if prior_games is not None:
         tag += f"_k{prior_games:g}"
-    tag += ("_neu" if neutral_fix else "") + ("_hadv" if home_adv_fix else "")
+    tag += ("_neu" if neutral_fix else "") + ("_hadv" if home_adv_fix else "") + predictor._recency_tag() + predictor._blowout_tag() + predictor._ft_tag() + predictor._pace_tag()
     if returning and returning.get("mode") == "projection":
         tag += "_proj" + ("shift" if returning.get("shift_only") else "") + ("tr" if returning.get("transfers") else "")
         tag += ("cap" if returning.get("transfer_cap") else "") + ("hist" if returning.get("history") else "") \
@@ -237,8 +241,16 @@ def main():
                         help="replace last season's rating with a returning-share projection fit on other seasons")
     parser.add_argument("--transfer-cap", action="store_true",
                         help="with --returning-projection transfers: cap incoming minutes at a full roster")
+    parser.add_argument("--recency", nargs="+", type=float, metavar="X",
+                        help="weight this season's games by age: HALF_LIFE [FULL_DAYS [FLOOR]] in days")
+    parser.add_argument("--blowout", nargs="+", type=float, metavar="X",
+                        help="cap each game's margin in the ratings: CAP [CREDIT_PAST_CAP]")
+    parser.add_argument("--free-throw", nargs="+", type=float, metavar="K",
+                        help="regress FT%% in the ratings: K_OFF [K_DEF] (no K_DEF = opponents' FT%% is all luck)")
     parser.add_argument("--neutral-fix", action="store_true", help="relabel neutral-site games from the schedule")
     parser.add_argument("--home-adv-fix", action="store_true", help="league home edge over teams with home AND away games")
+    parser.add_argument("--adj-pace", choices=["avg", "mult", "multtotal"],
+                        help="opponent-adjusted team pace (avg of the two, or t1*t2/league)")
     parser.add_argument("--history", action="store_true", help="add the rating from two seasons back")
     parser.add_argument("--freshmen", action="store_true", help="add newcomers' ESPN recruiting ranks")
     parser.add_argument("--elite", action="store_true", help="add an above-average-program term")
@@ -252,7 +264,13 @@ def main():
                      "history": args.history, "elite": args.elite, "freshmen": args.freshmen}
     df = build(refresh=args.refresh, three_point=tuple(args.three_point) if args.three_point else None,
                prior_games=args.prior_games, returning=returning, fast=args.fast,
-               neutral_fix=args.neutral_fix, home_adv_fix=args.home_adv_fix)
+               neutral_fix=args.neutral_fix, home_adv_fix=args.home_adv_fix,
+               recency=(dict(zip(("half_life", "full_days", "floor"), args.recency))
+                        if args.recency else None),
+               blowout=(dict(zip(("cap", "beyond"), args.blowout)) if args.blowout else None),
+               free_throw=((args.free_throw[0], args.free_throw[1] if len(args.free_throw) > 1 else None)
+                           if args.free_throw else None),
+               adj_pace=args.adj_pace)
     df = df.dropna(subset=["model_spread", "close_spread", "home_pts", "away_pts"])
     print(f"\nHog Charts model vs. historical lines — {df['season'].min()}–{df['season'].max()}, "
           f"{len(df):,} games")

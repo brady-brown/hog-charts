@@ -68,7 +68,10 @@ def predict(model, away, home, neutral, league_def):
 
     pp_away = away["off_eff"] + (home["def_eff"] - league_def)
     pp_home = home["off_eff"] + (away["def_eff"] - league_def)
-    total = (pp_away + pp_home) / 100 * exp_pace
+    # model.json "total_pace": "mult" = the total's pace is p1 x p2 / league (as js/predict.js).
+    total_pace = (away["pace"] * home["pace"] / model["league_avg_pace"]
+                  if model.get("total_pace") == "mult" else exp_pace)
+    total = (pp_away + pp_home) / 100 * total_pace
     corrected = (model["total_intercept"] + model["total_coef"] * total
                  if model.get("total_coef") is not None else None)
     # Betting convention: the home line is minus the home margin, i.e. the away

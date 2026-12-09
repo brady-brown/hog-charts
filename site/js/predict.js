@@ -38,7 +38,10 @@ function predictGame(model, t1, t2, venue) {
 
 // The raw total runs low against finals (it isn't fit to scores the way the
 // spread is), so predictor.py fits actual = total_intercept + total_coef × raw.
+// model.total_pace "mult": the total's pace is pace1 × pace2 / league average
+// (two fast teams play faster than their average); otherwise expPace.
 function projScores(t1, t2, spread, expPace, lgDef, model) {
+  if (model?.total_pace === "mult") expPace = t1.pace * t2.pace / model.league_avg_pace;
   const pp1   = t1.off_eff + (t2.def_eff - lgDef);
   const pp2   = t2.off_eff + (t1.def_eff - lgDef);
   const raw   = (pp1 + pp2) / 100 * expPace;
