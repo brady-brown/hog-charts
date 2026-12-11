@@ -206,6 +206,17 @@ async function loadShots(teamName){
   return d;
 }
 async function ensureBaselines(){ if(!PZB) PZB = await loadJSON("data/zone-baselines.json").catch(()=>null); return PZB; }
+// Shot-density map — same Plotly setup as the team and player cards (court.js).
+const SC_LAYOUT = {paper_bgcolor:"rgba(0,0,0,0)", plot_bgcolor:"#F0E8D5", height:300, margin:{l:4,r:4,t:4,b:4},
+  showlegend:false, dragmode:false,
+  xaxis:{range:X_RANGE, visible:false, scaleanchor:"y", scaleratio:1, constrain:"domain"},
+  yaxis:{range:Y_RANGE, visible:false, constrain:"domain"}};
+function renderDensity(el, mx, my, hx, hy){
+  if(!el) return;
+  ensurePlotly()
+    .then(Plotly => Plotly.react(el, densityTraces(mx, my, hx, hy), SC_LAYOUT, {displaylogo:false, staticPlot:true}))
+    .catch(()=>{});
+}
 function renderZone(el, zoneData){ ZoneChart.render(el, zoneData, {zones:PZB?.zones, baselines:PZB?.baselines, minAtt:5, compact:true}); }
 
 // ── board renderers ──────────────────────────────────────────────────────────
@@ -220,42 +231,30 @@ function boardThreat(rows){
   ], rows);
 }
 function boardUsage(rows){
-  rows = (rows||[]).slice().sort((a,b)=>(b.usg??-1)-(a.usg??-1));
   return table([
     {label:"Player", get:r=>(r.jn!=null?`<span style="color:var(--muted)">#${r.jn}</span> `:"")+(r.n??"—")},
     {label:"Pos", get:r=>r.pos??"—"},
     {label:"MPG", num:true, get:r=>N(r.mpg)},
     {label:"PPG", num:true, get:r=>N(r.ppg)},
+    {label:"Resp%", num:true, get:r=>SHARE(r.resp_pct)},
     {label:"USG%",num:true, get:r=>N(r.usg)},
     {label:"AST%",num:true, get:r=>N(r.astp)},
     {label:"TOV%",num:true, get:r=>N(r.tovp)},
     {label:"Ast'd%",num:true, get:r=>N(r.astdp)},
   ], rows);
 }
-function boardPointsResp(rows){
-  return table([
-    {label:"Player", get:r=>(r.jn!=null?`<span style="color:var(--muted)">#${r.jn}</span> `:"")+(r.name??"—")},
-    {label:"Pos", get:r=>r.pos??"—"},
-    {label:"Resp%", num:true, get:r=>SHARE(r.resp_pct)},
-    {label:"Scored%", num:true, get:r=>SHARE(r.scored_pct)},
-    {label:"Assist%", num:true, get:r=>SHARE(r.assist_pct)},
-    {label:"Pts Scored", num:true, get:r=>r.pts_scored},
-    {label:"Pts Assisted", num:true, get:r=>r.pts_ast},
-    {label:"On-Court Pts", num:true, get:r=>r.on_court_pts},
-  ], rows, "No play-by-play scoring data for this season.");
-}
-function boardAttack(rows){
-  return table([
+function boardRate(key, label, perGame, perGameLabel){
+  return rows => table([
     {label:"Player", get:r=>jerseyName(r)},
     {label:"Pos", get:r=>r.pos??"—"},
     {label:"Ht",  get:r=>r.ht??"—"},
     {label:"MPG", num:true, get:r=>N(r.mpg)},
-    {label:"DRtg On",  num:true, get:r=>N(r.drtg_on)},
-    {label:"DRtg Off", num:true, get:r=>N(r.drtg_off)},
-    {label:"On−Off",num:true, get:r=>`<span class="${r.def_onoff>0?'up':'neg'}">${SGN(r.def_onoff)}</span>`},
-    {label:"Def Poss", num:true, get:r=>r.def_poss},
+    {label:label, num:true, get:r=>N(r[key])},
+    {label:perGameLabel, num:true, get:r=>N(r[perGame])},
   ], rows);
 }
+const boardBallHawks = boardRate("stlp", "STL%", "spg", "SPG");
+const boardRimProtectors = boardRate("blkp", "BLK%", "bpg", "BPG");
 function boardFouls(rows){
   return table([
     {label:"Player", get:r=>jerseyName(r)},
@@ -295,25 +294,6 @@ function macroFreqTable(rows){
     {label:"vs Avg", num:true, get:r=>SGN(r.delta*100)+" pts"},
   ], rows);
 }
-function formTable(rows){
-  return table([
-    {label:"Area", get:r=>r.band},
-    {label:"Season", num:true, get:r=>SHARE(r.share)},
-    {label:"Recent", num:true, get:r=>SHARE(r.share_recent)},
-    {label:"PPS", num:true, get:r=>N(r.pps,2)},
-    {label:"Recent PPS", num:true, get:r=>N(r.pps_recent,2)},
-    {label:"Δ PPS", num:true, get:r=>SGN(r.pps_delta,2)},
-  ], rows);
-}
-function directionalMini(rows){
-  return table([
-    {label:"Side", get:r=>r.side},
-    {label:"Share", num:true, get:r=>SHARE(r.share)},
-    {label:"FG%", num:true, get:r=>PCT(r.fg_pct)},
-    {label:"PPS", num:true, get:r=>N(r.pps,2)},
-  ], rows);
-}
-
 // ── minutes filter (applies to every rotation board) ─────────────────────────
 // Boards ship UNFILTERED; the reader sets a minutes-per-game floor here to hide
 // deep-bench players whose per-possession rates (On−Off, Fouls/100) are noise.
@@ -379,7 +359,7 @@ async function renderReport(entry){
   const section = (h,blurb,body)=>`
     <section class="sc-section">
       <h2>${h}</h2>
-      <p class="sc-blurb">${blurb}</p>
+      ${blurb ? `<p class="sc-blurb">${blurb}</p>` : ""}
       ${body}
     </section>`;
 
@@ -405,15 +385,11 @@ async function renderReport(entry){
   // 2 — usage / who runs the offense
   html += section("Who Runs the Offense", "Usage, playmaking, and how often each player's makes are assisted.", filterBoard("usage", rep.usage_board, boardUsage));
 
-  // 2b — points responsible (scored + assisted share of team points)
-  html += section("Points Responsible", "Of the points the team scores while a player is on the floor, the share he scored or assisted. Overlaps across players (a scorer and his passer both get credit), so it sums past 100%.", filterBoard("pointsResp", rep.points_responsible, boardPointsResp));
-
-  // 3 — offense: shot diet + shot quality (+ team zone chart)
+  // 3 — offense: shot density + zone efficiency
   html += section("Offense — Where They Shoot", "Shot diet and shot quality by area, against the Division I average.", `
-    <div id="sc-off-zone" class="sc-zone-wrap"></div>
     <div class="sc-cols">
-      <div><div class="sc-subhead">Shot Diet</div>${macroFreqTable(rep.offense.macro_freq)}</div>
-      <div><div class="sc-subhead">Shot Quality</div>${macroQualTable(rep.offense.macro_qual)}</div>
+      <div><div id="sc-off-density" class="sc-zone-wrap sc-density"></div></div>
+      <div><div id="sc-off-zone" class="sc-zone-wrap"></div></div>
     </div>`);
 
   // 4 — top scorers (per-man)
@@ -427,17 +403,15 @@ async function renderReport(entry){
       <div><div class="sc-subhead">Shots Allowed</div>${macroQualTable(rep.defense.macro_qual)}</div>
     </div>`);
 
-  // 6 — who to attack
-  html += section("Who to Attack", "Defenders the team gives up the most points with on the floor.", filterBoard("attack", rep.attack_board, boardAttack));
+  // 6 — ball hawks (STL%) and rim protectors (BLK%)
+  html += section("Ball Hawks", "", filterBoard("ballHawks", rep.ball_hawk_board, boardBallHawks));
+  html += section("Rim Protectors", "", filterBoard("rimProtectors", rep.rim_protector_board, boardRimProtectors));
 
   // 7 — foul trouble
   html += section("Foul Trouble", "Who fouls the most per 100 defensive possessions.", filterBoard("fouls", rep.foul_board, boardFouls));
 
   // 8 — box-out / rebounding
   html += section("The Glass", "Who to box out — rebounding rates and volume.", filterBoard("rebound", rep.rebound_board, boardRebound));
-
-  // 9 — recent form
-  html += section("Recent Form", `Season shot mix and quality vs. the last ${rep.form.n_recent_games} games.`, formTable(rep.form.table));
 
   wrap.innerHTML = html;
   renderBoards(); updateFilterHint();
@@ -452,6 +426,8 @@ async function renderReport(entry){
   if(shots && shots.shots && PZB){
     const off = ZoneChart.computeZones(shots.shots, ()=>true);
     if(off.length) renderZone(document.getElementById("sc-off-zone"), off);
+    const {mx, my, hx, hy} = shotsXY(shots.shots);
+    if(mx.length + hx.length) renderDensity(document.getElementById("sc-off-density"), mx, my, hx, hy);
 
     // per-scorer zone charts, matched by name → player_index in the shots file
     const grid = document.getElementById("sc-scorers");
@@ -460,8 +436,6 @@ async function renderReport(entry){
         ${scorerName(p)}
         <div class="sc-scorer-sub">${N(p.ppg)} PPG · ${N(p.usg)} USG% · ${p.n_fga} FGA</div>
         <div class="sc-zone-wrap" id="sc-scorer-zone-${i}"></div>
-        <div class="sc-subhead">By Side</div>
-        ${directionalMini(p.directional)}
       </div>`).join("");
     rep.top_scorers.forEach((p,i)=>{
       const pi = shots.players.indexOf(p.n);
@@ -476,8 +450,6 @@ async function renderReport(entry){
       <div class="sc-scorer">
         ${scorerName(p)}
         <div class="sc-scorer-sub">${N(p.ppg)} PPG · ${N(p.usg)} USG%</div>
-        <div class="sc-subhead">By Side</div>
-        ${directionalMini(p.directional)}
       </div>`).join("");
   }
 

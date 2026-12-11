@@ -100,20 +100,22 @@ def build_team_report(data, tid, name, baselines, jmap):
         if pd.isna(row.get("jn")) and not pd.isna(row.get("athlete_id")):
             row["jn"] = jmap.get(int(row["athlete_id"]))
 
-    # per-scorer directional + macro quality (coords stay in shots/{slug}.json)
+    # per-scorer header line (shot coords stay in shots/{slug}.json)
     scorers = SL.top_scorers(data, tid, name)
     scorer_rows = []
     for _, s in scorers.iterrows():
-        aid = s["id"]
-        ps = SL.player_shots(data, aid)
         scorer_rows.append({
             **{k: s.get(k) for k in ("id", "n", "jn", "pos", "ppg", "usg")},
-            "n_fga": int(len(ps)),
-            "directional": _records(SL.directional_split(ps)),
-            "quality": _records(SL.macro_quality(ps, baselines=baselines)),
+            "n_fga": int(len(SL.player_shots(data, s["id"]))),
         })
 
-    form = SL.form_summary(off_shots, data, root=PROJECT_ROOT)
+    # Who runs the offense: ranked by points responsible (regular season only,
+    # build_points_resp.py); players without a value sort last.
+    usage = SL.usage_board(data, tid, name)
+    resp = SL.points_responsible_board(data, tid, name)
+    if len(resp) and len(usage):
+        usage["resp_pct"] = usage["n"].map(resp.drop_duplicates("name").set_index("name")["resp_pct"])
+        usage = usage.sort_values("resp_pct", ascending=False, na_position="last").reset_index(drop=True)
 
     return {
         "team": name,
@@ -134,14 +136,12 @@ def build_team_report(data, tid, name, baselines, jmap):
             "zone_qual": _records(SL.zone_quality(def_shots, baselines=baselines)),
             "n_fga": int(len(def_shots)),
         },
-        "attack_board": _records(SL.attack_board(data, tid, name)),
-        "usage_board": _records(SL.usage_board(data, tid, name)),
-        "points_responsible": _records(SL.points_responsible_board(data, tid, name)),
+        "usage_board": _records(usage),
+        "ball_hawk_board": _records(SL.ball_hawk_board(data, tid, name)),
+        "rim_protector_board": _records(SL.rim_protector_board(data, tid, name)),
         "foul_board": _records(SL.foul_board(data, tid, name)),
         "rebound_board": _records(SL.rebound_board(data, tid, name)),
         "top_scorers": scorer_rows,
-        "form": {"table": _records(form["table"]),
-                 "n_recent_games": form["n_recent_games"]},
     }
 
 

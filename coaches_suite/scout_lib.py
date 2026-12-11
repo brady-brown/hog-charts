@@ -530,12 +530,11 @@ def foul_board(data, tid, name, min_def_poss=0, min_mpg=0.0):
 
 # ── 6c. Box-out board (who crashes the glass) ─────────────────────────────────
 def rebound_board(data, tid, name, min_mpg=0.0):
-    """Rotation ranked by offensive-rebound % — the players you have to box out.
+    """Rotation ranked by total-rebound % — the players you have to box out.
 
     ORB% / DRB% / TRB% are share-of-available-rebounds rates (already in
     player-stats); reb_per100 is raw volume — total rebounds per 100 on-court
-    possessions (rpg*gp over poss_off_on + poss_def_on).  Ranked by ORB% because
-    the box-out job is on THEIR offensive glass.
+    possessions (rpg*gp over poss_off_on + poss_def_on).
     """
     ps = data["pstats"]
     oo = data["onoff"].set_index("athlete_id")
@@ -563,7 +562,26 @@ def rebound_board(data, tid, name, min_mpg=0.0):
     out = pd.DataFrame(rows)
     if out.empty:
         return out
-    return out.sort_values("orbp", ascending=False).reset_index(drop=True)
+    return out.sort_values("trbp", ascending=False).reset_index(drop=True)
+
+
+# ── 6b. Ball hawks / rim protectors (STL% / BLK% from player-stats) ───────────
+def _rate_board(data, name, rate, per_game):
+    ps = data["pstats"]
+    cols = ["n", "jn", "pos", "ht", "mpg", rate, per_game]
+    team = ps[ps["t"] == name]
+    team = team[[c for c in cols if c in team.columns]].rename(columns={"n": "name"})
+    return team.sort_values(rate, ascending=False, na_position="last").reset_index(drop=True)
+
+
+def ball_hawk_board(data, tid, name):
+    """Rotation ranked by steal % (stlp), with steals per game."""
+    return _rate_board(data, name, "stlp", "spg")
+
+
+def rim_protector_board(data, tid, name):
+    """Rotation ranked by block % (blkp), with blocks per game."""
+    return _rate_board(data, name, "blkp", "bpg")
 
 
 # ── 7. Individual scoring — top scorers & their shots ─────────────────────────
