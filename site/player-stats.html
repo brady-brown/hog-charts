@@ -203,6 +203,7 @@
       <div class="col-toggle seg">
         <button class="active" onclick="setGroup('box')">Box Score</button>
         <button onclick="setGroup('advanced')">Advanced</button>
+        <button onclick="setGroup('npoy')">NPOY</button>
       </div>
     </div>
     <div class="ctl-group"><span class="ctl-label">Games</span>
@@ -285,6 +286,22 @@ const COL_GROUPS = {
     { key:"thr3r", label:"3PA%",  dir:"desc", tip:"Shot diet — share of field-goal attempts taken from three. Rim% + Mid% + 3PA% sum to 100. Current season only." },
     { key:"on_off",label:"On/Off",dir:"desc", tip:"Net rating differential on vs. off court (min 200 poss)" },
   ],
+  // National Player of the Year model (build_npoy.py). Regular season only, whatever
+  // the Games toggle says. Players who missed 40%+ of their team's games have none.
+  npoy: [
+    { key:"np_prob",  label:"NPOY%", dir:"desc", pct:true, tip:"Chance to win National Player of the Year if the season ended today (past seasons: at the end of the regular season)" },
+    { key:"np_score", label:"Score", dir:"desc", tip:"Box × team strength" },
+    { key:"np_box",   label:"Box",   dir:"desc", tip:"PTS + REB + AST + STL + BLK + EFF, per game" },
+    { key:"np_eff",   label:"EFF",   dir:"desc", signed:true, tip:"Points scored above what an average D-I shooter would score on the same shots" },
+    { key:"np_rtg",   label:"Team Rtg", dir:"desc", signed:true, tip:"Team's scoring margin per game against an average D-I team, adjusted for opponents and home court" },
+    { key:"np_wpct",  label:"W-L",   dir:"desc", fmt:p => p.np_w == null ? null : `${p.np_w}-${p.np_l}`, tip:"Team's regular-season record" },
+    { key:"np_ppg",   label:"PTS",   dir:"desc", tip:"Points per game (regular season)" },
+    { key:"np_rpg",   label:"REB",   dir:"desc", tip:"Rebounds per game (regular season)" },
+    { key:"np_apg",   label:"AST",   dir:"desc", tip:"Assists per game (regular season)" },
+    { key:"np_spg",   label:"STL",   dir:"desc", tip:"Steals per game (regular season)" },
+    { key:"np_bpg",   label:"BLK",   dir:"desc", tip:"Blocks per game (regular season)" },
+    { key:"np_ts",    label:"TS%",   dir:"desc", pct:true, tip:"True shooting% (regular season)" },
+  ],
 };
 
 // Game scopes. PS holds the loaded player array for each (null until first
@@ -330,8 +347,28 @@ function activeCols() {
 }
 
 async function loadScopeData(scope) {
-  const stats = await loadJSON(`data/${SEASON}/${SCOPE_FILE[scope]}`);
-  return stats?.players || null;
+  const [stats, npoy] = await Promise.all([loadJSON(`data/${SEASON}/${SCOPE_FILE[scope]}`), loadNpoy()]);
+  const players = stats?.players || null;
+  if (players) players.forEach(p => { const np = npoy.get(p.id); if (np) Object.assign(p, np); });
+  return players;
+}
+
+// NPOY values (np_*) for every qualified player this season, keyed by athlete id.
+// One fetch per season, shared by every scope.
+let _npoyPromise = null, _npoySeason = null;
+function loadNpoy() {
+  if (_npoySeason !== SEASON) {
+    _npoySeason = SEASON;
+    _npoyPromise = loadJSON(`data/${SEASON}/npoy.json`).catch(() => null).then(d => {
+      const byId = new Map();
+      if (!d) return byId;
+      const ix = Object.fromEntries(d.cols.map((c, i) => [c, i]));
+      const keys = d.cols.filter(c => c !== "id");
+      d.rows.forEach(r => byId.set(r[ix.id], Object.fromEntries(keys.map(k => ["np_" + k, r[ix[k]]]))));
+      return byId;
+    });
+  }
+  return _npoyPromise;
 }
 
 // (Re)build the conference / team / class dropdowns from the current rows.
@@ -507,7 +544,7 @@ function setGroup(g) {
   sortDir  = COL_GROUPS[g][0].dir;
   // only toggle within the first col-toggle group
   document.querySelectorAll(".col-toggle")[0].querySelectorAll("button")
-    .forEach((b,i) => b.classList.toggle("active", ["box","advanced"][i] === g));
+    .forEach((b,i) => b.classList.toggle("active", ["box","advanced","npoy"][i] === g));
   buildHead();
   render();
 }
@@ -700,7 +737,9 @@ function sorted(rows) {
     if (av == null && bv == null) return 0;
     if (av == null) return 1;
     if (bv == null) return -1;
-    const cmp = typeof av === "string" ? av.localeCompare(bv) : av - bv;
+    let cmp = typeof av === "string" ? av.localeCompare(bv) : av - bv;
+    // NPOY%: everyone outside the top 80 is 0 — order them by score instead
+    if (cmp === 0 && col.startsWith("np_")) cmp = (a.np_score ?? -1e9) - (b.np_score ?? -1e9);
     return sortDir === "asc" ? cmp : -cmp;
   });
 }
@@ -720,7 +759,7 @@ function onOffClass(val) {
 // (not the filtered view), so "98th percentile in points" holds regardless of
 // the conference/team filters — the way Cleaning the Glass does it. Identity /
 // sample-size columns are never converted to percentiles.
-const PCT_EXCLUDE = new Set(["gp"]);
+const PCT_EXCLUDE = new Set(["gp", "np_prob"]);   // NPOY%: nearly everyone is 0
 let PCT_SORTED = {};   // curScope -> { statKey: ascending-sorted value array }
 
 // Percentiles are computed against players with a real sample only: at least
@@ -781,8 +820,12 @@ function rowHTML(p, idx) {
         return `<td class="num ps-pct-blur" title="Not enough games/minutes for a reliable percentile (min ${pctMinGp()} GP & ${PCT_MIN_MPG} MPG)" style="color:${fg};font-weight:700">${Math.round(pr)}</td>`;
       return `<td class="num" style="background:${bg};color:${fg};font-weight:700">${Math.round(pr)}</td>`;
     }
-    const signed = c.key === "on_off";
-    const cls  = signed ? onOffClass(p[c.key]) : "";
+    if (c.fmt) {
+      const txt = c.fmt(p);
+      return `<td class="num">${txt == null ? v(null) : txt}</td>`;
+    }
+    const signed = c.key === "on_off" || c.signed;
+    const cls  = c.key === "on_off" ? onOffClass(p[c.key]) : "";
     const sign = signed && p[c.key] != null && p[c.key] > 0 ? "+" : "";
     const dec  = 1;
     return `<td class="num ${cls}">${sign}${v(p[c.key], c.pct, dec)}</td>`;

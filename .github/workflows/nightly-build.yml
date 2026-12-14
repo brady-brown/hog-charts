@@ -79,6 +79,9 @@ jobs:
       - name: Build postseason bracket + leaders
         run: python build_postseason.py
 
+      - name: Build National Player of the Year leaderboard
+        run: python build_npoy.py
+
       # ── Commit & push → triggers Cloudflare Pages deploy ─────────────────
 
       - name: Commit updated site/data
