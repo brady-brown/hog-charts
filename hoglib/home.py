@@ -22,6 +22,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 
 from hoglib.io import sanitize_for_json
+from hoglib.season import scaled_min_games
 
 EASTERN = ZoneInfo("America/New_York")
 STAT_KEYS = ("pts", "reb", "ast", "stl", "blk")
@@ -135,6 +136,19 @@ def _top10(season_dir, stats, today, n=10):
          "off": t.get("off_eff"), "def": t.get("def_eff"), "conf": t.get("conf")} for t in rows[:n]]}
 
 
+def _top_scorers(season_dir, n=10, min_gp=15, min_mpg=15):
+    """Top-n by PPG under the Player Stats page's default filters (All scope)."""
+    rows = _load(os.path.join(season_dir, "player-stats-all.json"), {"players": []})["players"]
+    if not rows:
+        return []
+    gate = scaled_min_games(min_gp, max(r.get("gp") or 0 for r in rows))
+    keep = [r for r in rows if (r.get("gp") or 0) >= gate and (r.get("mpg") or 0) >= min_mpg
+            and r.get("ppg") is not None]
+    keep.sort(key=lambda r: -r["ppg"])
+    cols = ("id", "n", "tid", "pos", "gp", "mpg", "ppg", "rpg", "apg", "ts")
+    return [{k: r.get(k) for k in cols} for r in keep[:n]]
+
+
 def _teams(ids, index, upcoming, stats):
     """Display info for every team a card mentions: names, rank, record today."""
     names = {int(k): v for k, v in index.get("teams", {}).items()}
@@ -177,6 +191,7 @@ def write_home(season_dir, lines_frame=None, now=None):
     upcoming = _load(os.path.join(games_dir, "upcoming.json"), {"games": []})
     best_game = _best_game(upcoming, today, net)
     top10 = _top10(season_dir, stats, today)
+    scorers = _top_scorers(season_dir)
     # Today's games, rows as in upcoming.json (the page runs the model on them).
     slate = sorted((r for r in upcoming.get("games", []) if r[1] == today), key=lambda r: (r[6], r[2] or ""))
 
@@ -186,9 +201,10 @@ def write_home(season_dir, lines_frame=None, now=None):
             ids |= {card["away"], card["home"]}
     ids |= {t["tid"] for t in (top10 or {}).get("teams", [])}
     ids |= {r[3] for r in slate} | {r[4] for r in slate}
+    ids |= {r["tid"] for r in scorers if r.get("tid") is not None}
     out = {"built": now.isoformat(timespec="minutes"), "day": day, "today": today,
            "statlines": statlines, "upset": upset, "best_game": best_game,
-           "top10": top10, "slate": slate, "teams": _teams(ids, index, upcoming, stats)}
+           "top10": top10, "slate": slate, "scorers": scorers, "teams": _teams(ids, index, upcoming, stats)}
     with open(os.path.join(season_dir, "home.json"), "w") as handle:
         handle.write(json.dumps(sanitize_for_json(out), separators=(",", ":"), allow_nan=False))
     top = statlines[0] if statlines else None
