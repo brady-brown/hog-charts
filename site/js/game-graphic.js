@@ -136,7 +136,7 @@
     await Promise.all(["900 56px Inter", "800 40px Inter", "700 26px Inter", "600 26px Inter"].map((f) => document.fonts.load(f)));
     let [image, subLogo, oppLogo, brand] = await Promise.all([
       loadImage(spec.image?.src), loadImage(spec.sub?.logo),
-      game.oid ? loadImage(logoUrl(game.oid)) : null, null,
+      game.oid ? loadImage(logoUrl(game.oid)) : null, loadImage("img/logo.png"),
     ]);
     let fit = spec.image?.fit ?? "cover";
     if (!image && spec.fallback) { image = await loadImage(spec.fallback); fit = "contain"; }
