@@ -108,6 +108,33 @@ def _best_game(upcoming, today, net):
     return best
 
 
+RANK_HISTORY = "rank-history.json"   # {date: [team_id, ...] in rank order}, one entry per build
+MOVE_DAYS = 7
+
+
+def _top10(season_dir, stats, today, n=10):
+    """Top-n teams by rank, each with its rank about a week ago (rank-history.json).
+
+    Every build records today's full order, so movement shows up once a week of
+    history exists; before that it compares with the oldest entry on file.
+    """
+    rows = sorted((t for t in stats["team_stats"] if t.get("rank") is not None), key=lambda t: t["rank"])
+    if not rows:
+        return None
+    path = os.path.join(season_dir, RANK_HISTORY)
+    hist = _load(path, {})
+    hist[today] = [t["team_id"] for t in rows]
+    with open(path, "w") as handle:
+        handle.write(json.dumps(dict(sorted(hist.items())), separators=(",", ":")))
+    cutoff = (dt.date.fromisoformat(today) - dt.timedelta(days=MOVE_DAYS)).isoformat()
+    past = [d for d in hist if d < today]
+    then = max((d for d in past if d <= cutoff), default=min(past, default=None))
+    prev = {tid: i + 1 for i, tid in enumerate(hist[then])} if then else {}
+    return {"since": then, "teams": [
+        {"tid": t["team_id"], "rank": t["rank"], "prev": prev.get(t["team_id"]), "net": t.get("net_eff"),
+         "off": t.get("off_eff"), "def": t.get("def_eff"), "conf": t.get("conf")} for t in rows[:n]]}
+
+
 def _teams(ids, index, upcoming, stats):
     """Display info for every team a card mentions: names, rank, record today."""
     names = {int(k): v for k, v in index.get("teams", {}).items()}
@@ -149,14 +176,19 @@ def write_home(season_dir, lines_frame=None, now=None):
     net = {t["team_id"]: t["net_eff"] for t in stats["team_stats"] if t.get("net_eff") is not None}
     upcoming = _load(os.path.join(games_dir, "upcoming.json"), {"games": []})
     best_game = _best_game(upcoming, today, net)
+    top10 = _top10(season_dir, stats, today)
+    # Today's games, rows as in upcoming.json (the page runs the model on them).
+    slate = sorted((r for r in upcoming.get("games", []) if r[1] == today), key=lambda r: (r[6], r[2] or ""))
 
     ids = {s["tid"] for s in statlines} | {s["oid"] for s in statlines if s.get("oid") is not None}
     for card in (upset, best_game):
         if card:
             ids |= {card["away"], card["home"]}
+    ids |= {t["tid"] for t in (top10 or {}).get("teams", [])}
+    ids |= {r[3] for r in slate} | {r[4] for r in slate}
     out = {"built": now.isoformat(timespec="minutes"), "day": day, "today": today,
            "statlines": statlines, "upset": upset, "best_game": best_game,
-           "teams": _teams(ids, index, upcoming, stats)}
+           "top10": top10, "slate": slate, "teams": _teams(ids, index, upcoming, stats)}
     with open(os.path.join(season_dir, "home.json"), "w") as handle:
         handle.write(json.dumps(sanitize_for_json(out), separators=(",", ":"), allow_nan=False))
     top = statlines[0] if statlines else None
