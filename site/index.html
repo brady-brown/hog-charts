@@ -72,6 +72,64 @@
     .hm-chip.hot b { color:var(--t1); }
     .hm-when { font-size:.8rem; color:var(--muted); }
     .hm-top { font-size:.75rem; color:var(--dim); margin:-4px 0 2px 40px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    /* today's slate: a scrolling strip of game tiles */
+    .sl { margin-bottom:14px; }
+    .sl-hd { display:flex; align-items:baseline; gap:10px; margin-bottom:8px; }
+    .sl-hd .hm-date { flex:1; }
+    .sl-hd a { font-size:.8rem; font-weight:700; color:var(--muted); }
+    .sl-wrap { position:relative; }
+    .sl-row { display:flex; gap:10px; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none;
+      padding:2px 2px 6px; }
+    .sl-row::-webkit-scrollbar { display:none; }
+    .sl-tile { flex:0 0 184px; scroll-snap-align:start; background:var(--card); border:1px solid var(--line);
+      border-radius:14px; padding:10px 12px; display:flex; flex-direction:column; gap:6px; color:var(--ink);
+      text-decoration:none; transition:border-color .15s, transform .15s; }
+    .sl-tile:hover { border-color:var(--hover); transform:translateY(-1px); }
+    .sl-when { font-size:.7rem; font-weight:700; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .sl-team { display:flex; align-items:center; gap:7px; font-size:.88rem; font-weight:700; color:var(--muted); }
+    .sl-team.fav { color:var(--ink); }
+    .sl-team img { width:20px; height:20px; object-fit:contain; flex:none; }
+    .sl-team .rk { font-size:.66rem; color:var(--dim); }
+    .sl-team .pr { margin-left:auto; font-weight:800; font-variant-numeric:tabular-nums; }
+    .sl-bar { height:4px; border-radius:99px; background:var(--card2); overflow:hidden; }
+    .sl-bar i { display:block; height:100%; background:var(--t1); border-radius:99px; }
+    .sl-line { display:flex; justify-content:space-between; gap:6px; font-size:.72rem; font-weight:700;
+      color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .sl-line b { color:var(--ink); }
+    .sl-line img { width:12px; height:12px; vertical-align:-1px; margin-right:3px; }
+    .sl-btn { position:absolute; top:50%; transform:translateY(-50%); width:30px; height:30px; border-radius:50%;
+      border:1px solid var(--line); background:var(--card); color:var(--ink); font-size:1rem; cursor:pointer;
+      box-shadow:0 4px 12px var(--shadow); display:flex; align-items:center; justify-content:center; }
+    .sl-btn.l { left:-14px; } .sl-btn.r { right:-14px; }
+    .sl-btn[hidden] { display:none; }
+    /* second row: upset watch + top 10 */
+    .hm-grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:14px 0 8px; }
+    .hm-grid2:empty { display:none; }
+    .uw-row { display:grid; grid-template-columns:30px 1fr auto; gap:4px 10px; align-items:center; padding:8px 0;
+      border-top:1px solid var(--line2); cursor:pointer; }
+    .uw-row:first-of-type { border-top:0; }
+    .uw-row img { width:30px; height:30px; object-fit:contain; grid-row:span 2; }
+    .uw-who { font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .uw-who a { color:var(--ink); }
+    .uw-who .vs { font-weight:600; color:var(--dim); font-size:.85rem; }
+    .uw-who .vs a { color:var(--muted); }
+    .uw-pct { font-size:1.3rem; font-weight:900; color:var(--t1); font-variant-numeric:tabular-nums; grid-row:span 2; }
+    .uw-sub { font-size:.74rem; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .uw-empty { color:var(--dim); font-size:.88rem; }
+    .t10 { width:100%; border-collapse:collapse; font-size:.86rem; font-variant-numeric:tabular-nums; }
+    .t10 td { padding:6px 4px; border-top:1px solid var(--line2); white-space:nowrap; }
+    .t10 tr:first-child td { border-top:0; }
+    .t10 .r { width:22px; font-weight:800; color:var(--dim); }
+    .t10 .mv { width:34px; font-size:.72rem; font-weight:800; }
+    .t10 .up { color:#15803D; } .t10 .dn { color:#DC2626; } .t10 .eq { color:var(--dim); }
+    .t10 .tm { display:flex; align-items:center; gap:8px; font-weight:800; overflow:hidden; }
+    .t10 .tm img { width:22px; height:22px; object-fit:contain; }
+    .t10 .tm a { color:var(--ink); overflow:hidden; text-overflow:ellipsis; }
+    .t10 .cf { color:var(--dim); font-size:.76rem; }
+    .t10 .nt { text-align:right; font-weight:900; }
+    .t10 .od { text-align:right; color:var(--dim); font-size:.76rem; }
+    @media (max-width:760px) { .hm-grid2 { grid-template-columns:1fr; } .t10 .cf, .t10 .od { display:none; }
+      .sl-btn { display:none; } }
     @media (max-width:760px) { .hm-grid { grid-template-columns:1fr; } .hm-grid > .hm-card:first-child { grid-row:auto; }
       .hm-big b { font-size:1.2rem; } }
   </style>
@@ -93,8 +151,14 @@
     <div class="tagline">Free and accessible college basketball analytics</div></div>
   </div>
 
+  <!-- Today's slate strip (home.json slate + the model) -->
+  <div class="sl" id="hm-slate" hidden></div>
+
   <!-- Daily cards: player, upset, today's best game (filled from home.json) -->
   <div class="hm-grid" id="hm-grid"></div>
+
+  <!-- Upset watch + top 10 -->
+  <div class="hm-grid2" id="hm-grid2"></div>
 
   <hr>
   <p class="caption">Built by Brady Brown &amp; Wyatt Thompson.</p>
@@ -196,11 +260,89 @@
   }
 
   grid.innerHTML = cards.join("");
+
+  // ── today's slate: the model on every game today (rows as in upcoming.json) ──
+  const byId = new Map((predictor?.teams ?? []).map((t) => [t.team_id, t]));
+  const slate = (home.slate ?? []).map(([g, d, start, away, hm, neutral, tbd, tv, venue, provider, details]) => {
+    const A = byId.get(away), H = byId.get(hm);
+    const p = A && H ? predictGame(predictor.model, A, H, neutral ? "neutral" : "home2") : null;
+    const fav = p ? (p.spread >= 0 ? away : hm) : null;
+    return { g, start, away, home: hm, neutral, tbd, tv, provider, details, p, fav,
+             dog: p ? (fav === away ? hm : away) : null, dogProb: p ? Math.min(p.prob, 1 - p.prob) : null };
+  });
+  const timeOf = (s) => (s.tbd || !s.start) ? "TBD"
+    : new Date(s.start).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  const ab = (tid) => escHtml(T(tid).abbr ?? T(tid).short);
+  const modelSpread = (s) => !s.p ? "" : Math.abs(s.p.spread) < 0.05 ? "PK" : `${ab(s.fav)} -${Math.abs(s.p.spread).toFixed(1)}`;
+
+  const slateEl = document.getElementById("hm-slate");
+  if (slate.length) {
+    const side = (s, tid, prob) => `<div class="sl-team ${s.fav === tid ? "fav" : ""}">
+      <img src="${logoUrl(tid)}" alt="" loading="lazy" onerror="this.style.opacity=0">${rk(tid)}
+      <span>${ab(tid)}</span><span class="pr">${prob != null ? Math.round(prob * 100) + "%" : ""}</span></div>`;
+    const tile = (s) => `<a class="sl-tile" href="${gameHref(s.g, season)}">
+      <div class="sl-when">${escHtml([timeOf(s), s.tv].filter(Boolean).join(" · "))}</div>
+      ${side(s, s.away, s.p?.prob)}${side(s, s.home, s.p ? 1 - s.p.prob : null)}
+      ${s.p ? `<div class="sl-bar"><i style="width:${Math.round(s.p.prob * 100)}%"></i></div>` : ""}
+      <div class="sl-line"><span>${s.p ? `<img src="img/logo.png" alt="cbbstats"><b>${modelSpread(s)}</b>` : ""}</span>
+        <span title="${escHtml(s.provider ?? "")}">${escHtml(s.details ?? "")}</span></div></a>`;
+    slateEl.innerHTML = `<div class="sl-hd"><span class="hm-lbl">Today's slate</span>
+        <span class="hm-date">${day(home.today)} · ${slate.length} games</span><a href="games.html">All games →</a></div>
+      <div class="sl-wrap"><button class="sl-btn l" aria-label="Scroll left" hidden>‹</button>
+        <div class="sl-row">${slate.map(tile).join("")}</div>
+        <button class="sl-btn r" aria-label="Scroll right">›</button></div>`;
+    slateEl.hidden = false;
+    const rowEl = slateEl.querySelector(".sl-row"), [bl, br] = slateEl.querySelectorAll(".sl-btn");
+    const sync = () => { bl.hidden = rowEl.scrollLeft < 4; br.hidden = rowEl.scrollLeft + rowEl.clientWidth >= rowEl.scrollWidth - 4; };
+    bl.onclick = () => rowEl.scrollBy({ left: -rowEl.clientWidth * 0.8, behavior: "smooth" });
+    br.onclick = () => rowEl.scrollBy({ left: rowEl.clientWidth * 0.8, behavior: "smooth" });
+    rowEl.addEventListener("scroll", sync, { passive: true }); sync();
+  }
+
+  const cards2 = [];
+  // ── upset watch: today's underdogs the model gives 25%+, best favorites first ──
+  const dogs = slate.filter((s) => s.p && s.dogProb >= 0.25)
+    .sort((a, b) => (T(a.fav).rank ?? 999) - (T(b.fav).rank ?? 999) || b.dogProb - a.dogProb).slice(0, 5);
+  if (slate.length) {
+    cards2.push(`<div class="hm-card">
+      ${hdr("Upset watch", day(home.today))}
+      ${dogs.length ? `<div>${dogs.map((s) => `<div class="uw-row" data-href="${gameHref(s.g, season)}">
+        <img src="${logoUrl(s.dog)}" alt="" onerror="this.style.opacity=0">
+        <div class="uw-who">${rk(s.dog)} ${tl(s.dog)} <span class="vs">${s.dog === s.away ? "@" : "vs"} ${rk(s.fav)} ${tl(s.fav)}</span></div>
+        <div class="uw-pct">${Math.round(s.dogProb * 100)}%</div>
+        <div class="uw-sub">${escHtml([timeOf(s), s.tv].filter(Boolean).join(" · "))}${s.details ? ` · ${escHtml(s.details)}` : ""}</div>
+      </div>`).join("")}</div>` : `<div class="uw-empty">No underdog above 25% today.</div>`}
+    </div>`);
+  }
+
+  // ── top 10 by rating, with movement since about a week ago ──
+  const t10 = home.top10;
+  if (t10?.teams?.length) {
+    const mv = (t) => {
+      if (t.prev == null) return `<span class="eq">new</span>`;
+      const d = t.prev - t.rank;
+      return d > 0 ? `<span class="up">▲${d}</span>` : d < 0 ? `<span class="dn">▼${-d}</span>` : `<span class="eq">–</span>`;
+    };
+    const sgn = (v) => (v >= 0 ? "+" : "") + v.toFixed(1);
+    cards2.push(`<div class="hm-card">
+      ${hdr("Top 10", t10.since ? `vs ${day(t10.since, { month: "short", day: "numeric" })}` : "")}
+      <table class="t10"><tbody>${t10.teams.map((t) => `<tr>
+        <td class="r">${t.rank}</td><td class="mv">${mv(t)}</td>
+        <td><div class="tm"><img src="${logoUrl(t.tid)}" alt="" onerror="this.style.opacity=0">${tl(t.tid)}
+          <span class="cf">${escHtml(T(t.tid).record ?? "")}</span></div></td>
+        <td class="od">${t.off?.toFixed(1) ?? ""} / ${t.def?.toFixed(1) ?? ""}</td>
+        <td class="nt">${t.net != null ? sgn(t.net) : ""}</td></tr>`).join("")}</tbody></table>
+      <div class="hm-matchup"><a href="net-ratings.html">Full ratings →</a></div>
+    </div>`);
+  }
+  const grid2 = document.getElementById("hm-grid2");
+  grid2.innerHTML = cards2.join("");
+
   // Rows and game blocks open their game; links inside them keep their own target.
-  grid.addEventListener("click", (e) => {
+  for (const el of [grid, grid2]) el.addEventListener("click", (e) => {
     if (e.target.closest("a")) return;
-    const el = e.target.closest("[data-href]");
-    if (el) goTo(el.dataset.href);
+    const row = e.target.closest("[data-href]");
+    if (row) goTo(row.dataset.href);
   });
 })();
 </script>
