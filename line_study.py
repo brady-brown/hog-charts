@@ -272,7 +272,7 @@ def main():
                            if args.free_throw else None),
                adj_pace=args.adj_pace)
     df = df.dropna(subset=["model_spread", "close_spread", "home_pts", "away_pts"])
-    print(f"\nHog Charts model vs. historical lines — {df['season'].min()}–{df['season'].max()}, "
+    print(f"\ncbbstats model vs. historical lines — {df['season'].min()}–{df['season'].max()}, "
           f"{len(df):,} games")
     season_table(df)
     line_report.report(df, " · all seasons")

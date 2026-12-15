@@ -3,22 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Hog Charts</title>
+  <title>cbbstats</title>
   <meta name="description" content="Free and accessible college basketball analytics">
-  <meta property="og:site_name" content="Hog Charts">
+  <meta property="og:site_name" content="cbbstats">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Hog Charts">
+  <meta property="og:title" content="cbbstats">
   <meta property="og:description" content="Free and accessible college basketball analytics">
-  <meta property="og:image" content="https://hogcharts.org/img/logo.png">
   <meta name="twitter:card" content="summary">
   <link rel="stylesheet" href="css/style.css">
-  <link rel="icon" type="image/png" href="img/logo.png">
-  <meta name="theme-color" content="#0E1320">
-  <link rel="apple-touch-icon" href="img/logo.png">
+  <meta name="theme-color" content="#F6F7FA">
   <style>
     /* Daily cards (data/{season}/home.json, hoglib/home.py) */
     .home-hero.compact { display:flex; align-items:center; gap:14px; text-align:left; padding:6px 0 18px; }
-    .home-hero.compact .home-logo { width:52px; height:52px; margin:0; }
     .home-hero.compact .wordmark { font-size:1.6rem; }
     .home-hero.compact .tagline { font-size:.92rem; margin:0; }
     /* statline full height on the left, the two game cards stacked on the right */
@@ -67,7 +63,6 @@
     .hm-chips { display:grid; grid-template-columns:repeat(auto-fit, minmax(90px, 1fr)); gap:6px; margin-top:auto; }
     .hm-chip { background:var(--card2); border-radius:10px; padding:8px 6px; text-align:center; }
     .hm-chip b { display:block; font-size:1rem; font-weight:900; font-variant-numeric:tabular-nums; white-space:nowrap; }
-    .hm-chip b img { width:13px; height:13px; vertical-align:-1px; margin-right:3px; }
     .hm-chip span { font-size:.62rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--dim); }
     .hm-chip.hot b { color:var(--t1); }
     .hm-when { font-size:.8rem; color:var(--muted); }
@@ -80,16 +75,14 @@
 
 <nav>
   <a href="index.html" class="nav-brand">
-    <img src="img/logo.png" alt="Hog Charts logo">
-    Hog Charts
+    cbbstats
   </a>
 </nav>
 
 <div class="container">
 
   <div class="home-hero compact">
-    <img src="img/logo.png" alt="Hog Charts" class="home-logo">
-    <div><div class="wordmark">Hog Charts</div>
+    <div><div class="wordmark">cbbstats</div>
     <div class="tagline">Free and accessible college basketball analytics</div></div>
   </div>
 
@@ -97,7 +90,7 @@
   <div class="hm-grid" id="hm-grid"></div>
 
   <hr>
-  <p class="caption">Built by Brady Brown &amp; Wyatt Thompson. Follow <a href="https://www.instagram.com/hogcharts/" target="_blank" rel="noopener">@hogcharts</a> on Instagram.</p>
+  <p class="caption">Built by Brady Brown &amp; Wyatt Thompson.</p>
 
 </div>
 
@@ -189,7 +182,7 @@
         ${row(b.away, p?.prob, b.away_net)}${row(b.home, p ? 1 - p.prob : null, b.home_net)}</div>
       <div class="hm-when">${escHtml(when)}${b.venue ? ` · ${escHtml(b.venue)}` : ""}</div>
       <div class="hm-chips">
-        ${p ? `<div class="hm-chip"><b><img src="img/logo.png" alt="Hog Charts">${spread}</b><span>Spread</span></div>` : ""}
+        ${p ? `<div class="hm-chip"><b>${spread}</b><span>cbbstats</span></div>` : ""}
         ${b.line ? `<div class="hm-chip"><b>${escHtml(b.line)}</b><span>${escHtml(b.provider ?? "")}</span></div>` : ""}</div>
       <div class="hm-matchup"><a href="${gameHref(b.g, season)}">${escHtml(T(b.away).short)} ${b.neutral ? "vs" : "@"} ${escHtml(T(b.home).short)} →</a></div>
     </div>`);

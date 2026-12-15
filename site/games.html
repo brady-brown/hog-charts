@@ -3,18 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Games | Hog Charts</title>
+  <title>Games | cbbstats</title>
   <meta name="description" content="Free and accessible college basketball analytics">
-  <meta property="og:site_name" content="Hog Charts">
+  <meta property="og:site_name" content="cbbstats">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Games | Hog Charts">
+  <meta property="og:title" content="Games | cbbstats">
   <meta property="og:description" content="Free and accessible college basketball analytics">
-  <meta property="og:image" content="https://hogcharts.org/img/logo.png">
   <meta name="twitter:card" content="summary">
   <link rel="stylesheet" href="css/style.css">
-  <link rel="icon" type="image/png" href="img/logo.png">
-  <meta name="theme-color" content="#0E1320">
-  <link rel="apple-touch-icon" href="img/logo.png">
+  <meta name="theme-color" content="#F6F7FA">
   <style>
     .gs-wrap { max-width:1180px; margin:0 auto; }
     .gs-head { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:14px; }
@@ -37,7 +34,7 @@
     .gs-day:hover { color:var(--ink); }
     .gs-day .dw { display:block; font-size:.66rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; }
     .gs-day .dd { display:block; font-size:.86rem; font-weight:700; white-space:nowrap; }
-    .gs-day.today { border-color:#3a4660; color:var(--ink); }
+    .gs-day.today { border-color:var(--hover); color:var(--ink); }
     .gs-day.active { background:var(--t1); border-color:var(--t1); color:#fff; }
 
     /* scoreboard cards */
@@ -45,7 +42,7 @@
     .gs-grid + .gs-grid { margin-top:12px; }
     .gs-card { display:block; background:var(--card); border:1px solid var(--line); border-radius:14px;
       padding:12px 14px 10px; color:var(--ink); text-decoration:none; transition:border-color .12s, transform .12s; }
-    .gs-card:hover { border-color:#3a4660; transform:translateY(-1px); }
+    .gs-card:hover { border-color:var(--hover); transform:translateY(-1px); }
     .gs-row { display:flex; align-items:center; gap:9px; padding:3px 0; color:var(--muted); }
     .gs-row.won { color:var(--ink); }
     .gs-row img { width:26px; height:26px; object-fit:contain; flex:none; }
@@ -71,7 +68,6 @@
     .gs-lines { display:flex; gap:10px; white-space:nowrap; font-variant-numeric:tabular-nums; }
     .gs-line { display:inline-flex; align-items:center; gap:4px; }
     .gs-line b { color:var(--ink); }
-    .gs-line img { width:14px; height:14px; object-fit:contain; }
 
     /* game view */
     .gv-back { display:inline-block; margin-bottom:14px; color:var(--muted); font-weight:700; text-decoration:none; font-size:.9rem; }
@@ -100,7 +96,6 @@
     .gv-chip { background:var(--card2); border-radius:10px; padding:9px 10px; text-align:center; }
     .gv-chip .n { font-size:1.05rem; font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap; }
     .gv-chip .l { font-size:.66rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); margin-top:2px; }
-    .gv-chip img { width:14px; height:14px; object-fit:contain; vertical-align:-2px; margin-right:3px; }
     .gv-more { display:block; text-align:right; margin-top:10px; font-weight:700; font-size:.88rem; }
 
     .gv-charts { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:16px; }
@@ -111,11 +106,11 @@
     .gv-chart-hd .fg { margin-left:auto; font-size:.82rem; color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap; }
     .gv-filter { display:inline-flex; align-items:center; gap:6px; margin:-2px 0 8px; padding:3px 10px; border-radius:999px;
       background:var(--card2); border:1px solid var(--line); font-size:.78rem; font-weight:700; cursor:pointer; color:var(--ink); }
-    .gv-filter:hover { border-color:#3a4660; }
-    .gv-court { display:block; width:100%; height:auto; background:#0B0E14; border-radius:10px; }
-    .gv-court .ln { fill:none; stroke:#3C4456; stroke-width:.16; }
-    .gv-court .mk { fill:#22C55E; stroke:#fff; stroke-width:.06; opacity:.9; }
-    .gv-court .ms { stroke:#EF4444; stroke-width:.2; stroke-linecap:round; opacity:.85; }
+    .gv-filter:hover { border-color:var(--hover); }
+    .gv-court { display:block; width:100%; height:auto; background:var(--floor); border-radius:10px; }
+    .gv-court .ln { fill:none; stroke:#A3ABB9; stroke-width:.16; }
+    .gv-court .mk { fill:#16A34A; stroke:#fff; stroke-width:.06; opacity:.9; }
+    .gv-court .ms { stroke:#DC2626; stroke-width:.2; stroke-linecap:round; opacity:.85; }
     .gv-court.season .mk { stroke-width:0; opacity:.55; }
     .gv-court.season .ms { stroke-width:.13; opacity:.45; }
     .gv-zones { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-top:10px; }
@@ -129,7 +124,7 @@
     .gv-tot-hd img { width:24px; height:24px; object-fit:contain; }
     .gv-tot-hd .r { justify-self:end; }
     .gv-trow { display:grid; grid-template-columns:1fr 64px 1fr; align-items:center; gap:10px; padding:5px 0;
-      border-top:1px solid #1a2235; font-variant-numeric:tabular-nums; }
+      border-top:1px solid var(--line2); font-variant-numeric:tabular-nums; }
     .gv-trow .lb { text-align:center; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
     .gv-side { display:flex; align-items:center; gap:8px; font-size:.9rem; color:var(--muted); }
     .gv-side.r { flex-direction:row-reverse; }
@@ -164,7 +159,7 @@
 <body>
 
 <nav>
-  <a href="index.html" class="nav-brand"><img src="img/logo.png" alt="Hog Charts logo">Hog Charts</a>
+  <a href="index.html" class="nav-brand">cbbstats</a>
 </nav>
 
 <div class="container">
@@ -230,7 +225,6 @@ const shortName = (n) => { const p = n.split(" "); return p.length > 1 ? `${p[0]
 const dayLabel = (d, opts) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", opts);
 const todayET = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 const rankTag = (tid) => { const r = team(tid).rank; return r != null && r <= 25 ? `<span class="gs-rk">${r}</span>` : ""; };
-const LOGO_ICON = `<img src="img/logo.png" alt="Hog Charts">`;
 // This page's own URLs; a past season rides along on every one.
 const pageUrl = (o) => `?${qs({ ...o, season: LIVE ? null : SEASON })}`;
 
@@ -337,7 +331,7 @@ function upcomingCard(gm) {
     ${teamCell(side.tid, CURRENT_RECORD[side.tid] ?? "0-0")}
     <span class="gs-wp">${p ? Math.round(prob * 100) + "%" : ""}</span></div>`;
   const when = [startText(gm), gm.tv].filter(Boolean).join(" · ");
-  const ours = p ? `<span class="gs-line" title="Hog Charts">${LOGO_ICON}<b>${spreadText(p)}</b></span>` : "";
+  const ours = p ? `<span class="gs-line" title="cbbstats"><b>${spreadText(p)}</b></span>` : "";
   const market = gm.line ? `<span class="gs-line" title="${escHtml(gm.line.provider ?? "")}">${escHtml(gm.line.details)}</span>` : "";
   return `<a class="gs-card up" href="${pageUrl({ game: gm.g })}" data-game="${gm.g}">
     ${row(gm.away, p?.prob)}${row(gm.home, p ? 1 - p.prob : null)}
@@ -364,7 +358,7 @@ function renderList() {
   VIEW++;
   $("gs-game").hidden = true;
   $("gs-list").hidden = false;
-  document.title = "Games | Hog Charts";
+  document.title = "Games | cbbstats";
   renderStrip();
   const upcoming = UPCOMING.filter((g) => g.d === DATE && matchesConf(g));
   const finals = GAMES.filter((g) => g.d === DATE && matchesConf(g));
@@ -559,7 +553,7 @@ function openView(gm, title) {
   el.innerHTML = "";
   setStatus("Loading…");
   window.scrollTo(0, 0);
-  document.title = `${title} | Hog Charts`;
+  document.title = `${title} | cbbstats`;
   return { view, el };
 }
 
@@ -653,7 +647,7 @@ function predictionHTML(gm, p, colors) {
     chip(`${p.sAway}&ndash;${p.sHome}`, "Projected"),
     chip(p.sAway + p.sHome, "Proj. total"),
     chip(p.expPace.toFixed(0), "Pace / poss"),
-    chip(`${LOGO_ICON}${spreadText(p)}`, "Spread"),
+    chip(spreadText(p), "cbbstats"),
   ];
   if (gm.line) {
     chips.push(chip(escHtml(gm.line.details), escHtml(gm.line.provider ?? "")));

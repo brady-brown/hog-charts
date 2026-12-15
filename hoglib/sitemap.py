@@ -15,7 +15,7 @@ import sys
 from datetime import date
 from xml.sax.saxutils import escape
 
-SITE_URL = "https://hogcharts.org"
+SITE_URL = "https://cbbstats.org"
 
 # Tool pages. Not listed: player/team (added per id below), game-chart pages
 # (need an id), scout-report (redirects to the team page's Scout tab).

@@ -3,7 +3,7 @@
  *
  *   GameGraphic.draw(canvas, spec, style, isCurrent) → Promise<bool drawn>
  *   GameGraphic.save(canvas, filename)
- *   GameGraphic.STYLES  ("dark" | "wood")
+ *   GameGraphic.STYLES  ("light" | "wood")
  *
  * spec = {
  *   image:  {src, fit: "cover"|"contain"}, fallback: src (shown when image fails)
@@ -29,9 +29,9 @@
   const Y_TOP = Y_RANGE[1] + 5;
 
   const STYLES = {
-    dark: { bg:"#0E1320", ink:"#F2F4F8", muted:"#9AA4B2", line:"#262F40", card:"#141925",
-            floor:"#0B0E14", court:"rgba(255,255,255,0.32)", make:"#22C55E", miss:"#EF4444", ring:"#FFFFFF" },
-    wood: { bg:"#0E1320", ink:"#F2F4F8", muted:"#9AA4B2", line:"#262F40", card:"#141925",
+    light: { bg:"#F6F7FA", ink:"#111827", muted:"#4B5563", line:"#E2E6EE", card:"#FFFFFF",
+            floor:"#FFFFFF", court:"rgba(17,24,39,0.28)", make:"#16A34A", miss:"#DC2626", ring:"#FFFFFF" },
+    wood: { bg:"#F6F7FA", ink:"#111827", muted:"#4B5563", line:"#E2E6EE", card:"#FFFFFF",
             floor:"#D2A679", court:"rgba(255,255,255,0.95)", make:"#2E7D32", miss:"#D32F2F", ring:"#FFFFFF" },
   };
 
@@ -128,15 +128,15 @@
   const fmtDate = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   const pct = (m, a) => (a ? `${Math.round((m / a) * 100)}%` : "");
 
-  async function draw(canvas, spec, style = "dark", isCurrent = () => true) {
-    const P = STYLES[style] ?? STYLES.dark;
+  async function draw(canvas, spec, style = "light", isCurrent = () => true) {
+    const P = STYLES[style] ?? STYLES.light;
     const { game, line, shots } = spec;
     const ctx = canvas.getContext("2d");
 
     await Promise.all(["900 56px Inter", "800 40px Inter", "700 26px Inter", "600 26px Inter"].map((f) => document.fonts.load(f)));
     let [image, subLogo, oppLogo, brand] = await Promise.all([
       loadImage(spec.image?.src), loadImage(spec.sub?.logo),
-      game.oid ? loadImage(logoUrl(game.oid)) : null, loadImage("img/logo.png"),
+      game.oid ? loadImage(logoUrl(game.oid)) : null, null,
     ]);
     let fit = spec.image?.fit ?? "cover";
     if (!image && spec.fallback) { image = await loadImage(spec.fallback); fit = "contain"; }
@@ -273,7 +273,7 @@
 
     ctx.textAlign = "right";
     ctx.fillStyle = P.ink; ctx.font = "800 28px Inter";
-    const handle = "@hogcharts";
+    const handle = "cbbstats";
     ctx.fillText(handle, W - PAD, fy);
     const handleW = ctx.measureText(handle).width;
     if (brand) drawContain(ctx, brand, W - PAD - handleW - 56, fy - 36, 46);

@@ -1,4 +1,4 @@
-// Shared utilities for Hog Charts
+// Shared utilities for cbbstats
 
 const logoUrl   = (id) => `https://a.espncdn.com/i/teamlogos/ncaa/500/${id}.png`;
 const playerUrl = (id) => `https://a.espncdn.com/i/headshots/mens-college-basketball/players/full/${id}.png`;
@@ -243,22 +243,15 @@ const FOOTER_LINES = [
 ];
 // Social accounts: shown as icons at the right end of the nav (buildSocialNav)
 // and as text links in the footer.
-const SOCIAL_LINKS = [
-  { href: "https://www.instagram.com/hogcharts/", label: "Instagram", cls: "ig",
-    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/><circle cx="12" cy="12" r="4.3"/><circle cx="17.6" cy="6.4" r="1.2" fill="currentColor" stroke="none"/></svg>` },
-  { href: "https://hogcharts.substack.com/", label: "Substack", cls: "ss",
-    svg: `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22.54 8.24H1.46V5.41h21.08v2.83zM1.46 10.81V24L12 18.11 22.54 24V10.81H1.46zM22.54 0H1.46v2.84h21.08V0z"/></svg>` },
-];
+const SOCIAL_LINKS = [];
 const FOOTER_LINKS = [
   { href: "glossary.html", label: "Glossary" },
   ...SOCIAL_LINKS.map(s => ({ href: s.href, label: s.label, external: true })),
-  { href: "https://www.uatrav.com/sports/ua-data-science-students-launch-sports-analytics-application-hog-charts/article_f1772467-e2e6-4edf-adb7-ae42af6d9e4b.html",
-    label: "In the News", external: true },
 ];
 
 function buildSocialNav() {
   const nav = document.querySelector("nav");
-  if (!nav || nav.querySelector(".nav-social")) return;
+  if (!nav || !SOCIAL_LINKS.length || nav.querySelector(".nav-social")) return;
   const wrap = document.createElement("div");
   wrap.className = "nav-social";
   wrap.innerHTML = SOCIAL_LINKS.map(s =>

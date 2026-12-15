@@ -3,18 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Team | Hog Charts</title>
+  <title>Team | cbbstats</title>
   <meta name="description" content="Free and accessible college basketball analytics">
-  <meta property="og:site_name" content="Hog Charts">
+  <meta property="og:site_name" content="cbbstats">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Team | Hog Charts">
+  <meta property="og:title" content="Team | cbbstats">
   <meta property="og:description" content="Free and accessible college basketball analytics">
-  <meta property="og:image" content="https://hogcharts.org/img/logo.png">
   <meta name="twitter:card" content="summary">
   <link rel="stylesheet" href="css/style.css">
-  <link rel="icon" type="image/png" href="img/logo.png">
-  <meta name="theme-color" content="#0E1320">
-  <link rel="apple-touch-icon" href="img/logo.png">
+  <meta name="theme-color" content="#F6F7FA">
   <style>
     .tp-head { display:flex; align-items:center; gap:18px; flex-wrap:wrap; margin:6px 0 18px; }
     .tp-logo { width:72px; height:72px; object-fit:contain; }
@@ -45,7 +42,7 @@
     .tp-overview.no-shots .tp-def-col { margin-top:0; }
     .tp-card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px 20px; }
     .tp-hdr { font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 8px; }
-    .tp-row { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #1a2235; font-size:.88rem; }
+    .tp-row { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--line2); font-size:.88rem; }
     .tp-row:last-child { border-bottom:none; }
     .tp-row span:first-child { color:var(--muted); }
     .tp-row b { font-variant-numeric:tabular-nums; }
@@ -63,7 +60,7 @@
 <body>
 
 <nav>
-  <a href="index.html" class="nav-brand"><img src="img/logo.png" alt="Hog Charts logo">Hog Charts</a>
+  <a href="index.html" class="nav-brand">cbbstats</a>
 </nav>
 
 <div class="container">
@@ -186,7 +183,7 @@ async function loadTeam() {
   if (window.enhanceAllSelects) enhanceAllSelects();
   if (!TEAM) { document.getElementById("tp-name").textContent = "Team not found for this season."; return; }
 
-  document.title = `${TEAM.team} | Hog Charts`;
+  document.title = `${TEAM.team} | cbbstats`;
   const logo = document.getElementById("tp-logo");
   logo.style.opacity = "";          // undo a hide from an earlier failed load
   logo.src = logoUrl(TEAM_ID);
@@ -234,7 +231,7 @@ async function loadOverview() {
                    { zones: baselines?.zones, baselines: baselines?.baselines, minAtt: 5 });
   const { mx, my, hx, hy } = shotsXY(shots.shots);
   ensurePlotly().then(Plotly => Plotly.react("tp-density", densityTraces(mx, my, hx, hy), {
-    paper_bgcolor: "#0B0E14", plot_bgcolor: "#F0E8D5", height: 380, margin: { l: 10, r: 10, t: 10, b: 10 },
+    paper_bgcolor: "#FFFFFF", plot_bgcolor: "#F0E8D5", height: 380, margin: { l: 10, r: 10, t: 10, b: 10 },
     showlegend: false, dragmode: false,
     xaxis: { range: X_RANGE, visible: false, scaleanchor: "y", scaleratio: 1, constrain: "domain" },
     yaxis: { range: Y_RANGE, visible: false, constrain: "domain" },

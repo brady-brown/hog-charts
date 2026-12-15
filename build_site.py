@@ -1,9 +1,9 @@
 """
-build_site.py — Export artifacts to static JSON files for Hog Charts.
+build_site.py — Export artifacts to static JSON files for cbbstats.
 
 WHY THIS FILE EXISTS
 --------------------
-The Hog Charts site is a collection of static HTML/JS pages that load all data
+The cbbstats site is a collection of static HTML/JS pages that load all data
 via JavaScript fetch() calls.  This script reads the parquet/CSV artifacts
 produced by build_artifacts.py, build_player_stats.py, build_lineups.py, and
 build_onoff_rapm.py, and writes compact JSON files the browser can consume

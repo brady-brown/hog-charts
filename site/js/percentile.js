@@ -55,7 +55,7 @@ const Percentile = (function () {
   // Diverging colour band: red (0, worst) → amber (50) → green (100, best).
   function color(p) {
     const hue = (p / 100) * 130;   // 0 = red, 130 = green
-    return { bg: `hsla(${hue},70%,42%,0.20)`, fg: `hsl(${hue},75%,72%)` };
+    return { bg: `hsla(${hue},70%,45%,0.14)`, fg: `hsl(${hue},75%,30%)` };
   }
 
   return { buildPools, rank, color };

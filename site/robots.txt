@@ -1,1 +1,1 @@
-Sitemap: https://hogcharts.org/sitemap.xml
+Sitemap: https://cbbstats.org/sitemap.xml

@@ -34,7 +34,7 @@
   .gm-tbl { width:100%; border-collapse:collapse; font-size:.8rem; font-variant-numeric:tabular-nums; }
   .gm-tbl th { font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em;
     color:var(--muted); text-align:right; padding:0 6px 6px; white-space:nowrap; }
-  .gm-tbl td { text-align:right; padding:6px; border-top:1px solid #1a2235; white-space:nowrap; }
+  .gm-tbl td { text-align:right; padding:6px; border-top:1px solid var(--line2); white-space:nowrap; }
   .gm-tbl th:nth-child(-n+2), .gm-tbl td:nth-child(-n+2) { text-align:left; }
   .gm-tbl tr.gm-row { cursor:pointer; }
   /* Phones: pin the first column (player / opponent) while the stats scroll. Its

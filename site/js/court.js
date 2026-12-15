@@ -27,7 +27,7 @@ function arcPts(cx, cy, r, t0, t1, n = 80) {
 }
 
 // The court outline as an array of Plotly line traces.
-function courtTraces(lineColor = "#3C4456") {
+function courtTraces(lineColor = "#A3ABB9") {
   const S = [];
   const ln  = (x0, y0, x1, y1) => S.push({ x: [x0, x1], y: [y0, y1] });
   const arc = (cx, cy, r, t0, t1) => S.push(arcPts(cx, cy, r, t0, t1));
