@@ -206,13 +206,10 @@
         <button onclick="setGroup('npoy')">NPOY</button>
       </div>
     </div>
-    <div class="ctl-group"><span class="ctl-label">Games</span>
+    <div class="ctl-group"><span class="ctl-label">Scope</span>
       <div class="col-toggle seg">
         <button class="active" id="ps-btn-all"  onclick="setScope('all')">All games</button>
-        <button id="ps-btn-reg"  onclick="setScope('reg')">Regular</button>
-        <button id="ps-btn-post" onclick="setScope('post')">Postseason</button>
-        <button id="ps-btn-conf" onclick="setScope('conf')">Conference</button>
-        <button id="ps-btn-nonconf" onclick="setScope('nonconf')">Non-Conf</button>
+        <button id="ps-btn-split" onclick="setScope('split')">Custom</button>
       </div>
     </div>
     <div class="ctl-group"><span class="ctl-label">Values</span>
@@ -228,6 +225,9 @@
       </div>
     </div>
   </div>
+
+  <!-- Custom scope: any slice of games (js/custom-scope.js + js/split-engine.js) -->
+  <div id="split-panel" hidden></div>
 
   <div class="count-label" id="count-label">Loading…</div>
 
@@ -251,6 +251,8 @@
 <script src="js/zone-chart.js"></script>
 <script src="js/games.js"></script>
 <script src="js/player-card.js"></script>
+<script src="js/split-engine.js"></script>
+<script src="js/custom-scope.js"></script>
 <script>
 const COL_GROUPS = {
   box: [
@@ -304,11 +306,10 @@ const COL_GROUPS = {
   ],
 };
 
-// Game scopes. PS holds the loaded player array for each (null until first
-// visited). "all" = regular + postseason; "reg" = regular only; "post" =
-// postseason only; "conf" = regular-season conference games; "nonconf" =
-// regular-season games that are NOT conference (early tourneys, buy games, etc.).
-const SCOPES = ["all", "reg", "post", "conf", "nonconf"];
+// The Scope switch: "all" = the nightly All-games file (regular + postseason);
+// "split" = Custom, rebuilt in the browser from splits/player-games.json for any
+// slice of games (js/custom-scope.js panel, SplitEngine.players).
+const SCOPES = ["all", "split"];
 const SCOPE_FILE = {
   all:  "player-stats-all.json",
   reg:  "player-stats.json",
@@ -316,12 +317,13 @@ const SCOPE_FILE = {
   conf: "player-stats-conf.json",
   nonconf: "player-stats-nonconf.json",
 };
-const SCOPE_BTN = { all: "ps-btn-all", reg: "ps-btn-reg", post: "ps-btn-post", conf: "ps-btn-conf", nonconf: "ps-btn-nonconf" };
-// Sensible default games/MPG floors per scope (postseason maxes out at ~6 games).
-const SCOPE_MIN_GP  = { all: 15, reg: 15, post: 1, conf: 8, nonconf: 5 };
-const SCOPE_MIN_MPG = { all: 15, reg: 15, post: 1, conf: 10, nonconf: 10 };
+const SCOPE_BTN = { all: "ps-btn-all", split: "ps-btn-split" };
+// Default games/MPG floors per scope. Games scale down to the most anyone has
+// played (scaledMinGames), so a 3-game custom slice isn't blank.
+const SCOPE_MIN_GP  = { all: 15, reg: 15, post: 1, conf: 8, nonconf: 5, split: 15 };
+const SCOPE_MIN_MPG = { all: 15, reg: 15, post: 1, conf: 10, nonconf: 10, split: 15 };
 
-let PS = { all: null, reg: null, post: null, conf: null };
+let PS = { all: null, split: null };
 let allPlayers = [];
 let sortCol    = "ppg";
 let sortDir    = "desc";
@@ -344,6 +346,41 @@ function activeCols() {
   let cols = COL_GROUPS[colGroup];
   if (colGroup === "advanced" && !HAS_ONOFF) cols = cols.filter(c => c.key !== "on_off");
   return cols;
+}
+
+// ── Custom scope. CS = the shared panel; SPLIT_TEAMS = team-stats-all rows (team
+// names/conferences + the base ranks for quadrants when there's no NET);
+// SPLIT_PLAYERS = splits/player-games.json for the season.
+let CS = null, SPLIT_TEAMS = null, SPLIT_PLAYERS = null, SPLIT_FOR = null, WANT_SPLIT = false;
+async function loadSplit() {
+  if (SPLIT_FOR !== SEASON) {
+    const [teams, players] = await Promise.all([
+      loadJSON(`data/${SEASON}/team-stats-all.json`).catch(() => null),
+      loadJSON(`data/${SEASON}/splits/player-games.json`).catch(() => null)]);
+    SPLIT_TEAMS = teams?.team_stats || []; SPLIT_PLAYERS = players; SPLIT_FOR = SEASON;
+  }
+  if (!SPLIT_PLAYERS?.rows?.length) return null;
+  if (!(await CS.load(SEASON, CUR_SEASON, SPLIT_TEAMS))) return null;
+  return computeSplit();
+}
+function computeSplit() {
+  const rows = SplitEngine.players(CS.ix, SPLIT_PLAYERS, CS.games(), PS.all, SPLIT_TEAMS);
+  const np = new Map(PS.all.map(p => [p.id, p]));
+  for (const r of rows) {   // NPOY columns are season-level: carry them over
+    const b = np.get(r.id);
+    if (b) for (const k in b) if (k.startsWith("np_")) r[k] = b[k];
+  }
+  PS.split = rows; delete PCT_SORTED.split; delete PCT_MIN_GP_BY_SCOPE.split;
+  CS.setNote(`${CS.quadNote()}D-I opponents only.`);
+  return rows;
+}
+function onSplitChange() {
+  if (curScope !== "split") return;
+  computeSplit(); CS.writeUrl(true);
+  applyScopeMinDefaults("split");
+  allPlayers = PS.split;
+  populateFilterDropdowns();
+  render();
 }
 
 async function loadScopeData(scope) {
@@ -471,8 +508,11 @@ async function init() {
     CUR_SEASON = SEASON;
   }
   sSel.value = SEASON;
-  sSel.addEventListener("change", () => { SEASON = parseInt(sSel.value); reload(); });
+  sSel.addEventListener("change", () => {
+    SEASON = parseInt(sSel.value); WANT_SPLIT = curScope === "split"; CS.invalidate(); reload(); });
 
+  CS = CustomScope.create(document.getElementById("split-panel"), { onChange: onSplitChange });
+  WANT_SPLIT = CS.readUrl();
   await reload();
 }
 
@@ -492,11 +532,12 @@ function applyScopeMinDefaults(scope) {
 }
 
 async function reload() {
-  PS = { all: null, reg: null, post: null, conf: null };
+  PS = { all: null, split: null };
   allPlayers = [];
   PCT_SORTED = {};   // recompute percentile pools for the new season
   curScope = "all";
   markScopeButtons();
+  CS.show(false);
   applyScopeMinDefaults("all");
   document.getElementById("count-label").textContent = "Loading…";
 
@@ -535,6 +576,8 @@ async function reload() {
     handlersBound = true;
   }
 
+  if (WANT_SPLIT) { WANT_SPLIT = false; curScope = "all"; await setScope("split"); if (curScope === "split") return; }
+  CS.writeUrl(false);
   render();
 }
 
@@ -550,6 +593,7 @@ function setGroup(g) {
 }
 
 async function setScope(scope) {
+  if (scope === curScope) return;
   const prevScope = curScope;
   curScope = scope;
   markScopeButtons();
@@ -557,15 +601,19 @@ async function setScope(scope) {
   // Lazy-load this scope the first time it's visited.
   if (!PS[scope]) {
     document.getElementById("count-label").textContent = "Loading…";
-    PS[scope] = await loadScopeData(scope);
+    PS[scope] = scope === "split" ? await loadSplit() : await loadScopeData(scope);
     if (!PS[scope] || !PS[scope].length) {
-      document.getElementById("count-label").textContent =
-        scope === "post" ? "No postseason data for this season." : "Data not found for this scope.";
+      PS[scope] = null;
       curScope = prevScope;            // revert so the rest of the page stays consistent
       markScopeButtons();
+      render();
+      document.getElementById("count-label").textContent =
+        scope === "split" ? "Custom scope isn't available for this season yet." : "Data not found for this scope.";
       return;
     }
   }
+  CS.show(scope === "split");
+  CS.writeUrl(scope === "split");
 
   applyScopeMinDefaults(scope);
   allPlayers = activeScope();

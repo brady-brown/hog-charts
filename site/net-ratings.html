@@ -137,29 +137,6 @@
     .pc-stat-val { font-size: .95rem; font-weight: 700; font-variant-numeric: tabular-nums; }
     .pc-stat-val.good { color: #16A34A; }
     .pc-stat-val.bad  { color: #DC2626; }
-    /* split panel */
-    .split-panel { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; margin:-2px 0 12px; }
-    .sp-row { display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px 16px; }
-    .sp-row { margin-top:12px; }
-    .sp-row:first-child { margin-top:0; }
-    .sp-row:not(.sp-dates) { align-items:center; }
-    .sp-save-wrap { flex:0 0 auto; }
-    .sp-save-wrap .sp-save { height:100%; min-height:42px; }
-    @media (max-width:760px) {
-      .sp-dates .form-group { flex:1 1 40%; min-width:0; }
-      .sp-dates input[type="date"] { min-width:0; }
-      .sp-save-wrap { flex:1 1 100%; } .sp-save-wrap label { display:none; } .sp-save-wrap .sp-save { width:100%; }
-    }
-    .sp-row .form-group { margin:0; }
-    .sp-multi > button.on, #sp-type > button.on { background:var(--t1); color:#fff; }
-    .sp-dates input[type="date"] { min-width:150px; }
-    .sp-save { background:var(--t1); color:#fff; border:none; border-radius:10px; padding:10px 14px; font:inherit;
-      font-size:.85rem; font-weight:700; cursor:pointer; white-space:nowrap; }
-    .sp-save:disabled { background:var(--card2); color:var(--dim); cursor:default; }
-    .sp-msg { font-size:.78rem; font-weight:600; color:#DC2626; margin-top:6px; }
-    .sp-msg:empty { display:none; }
-    .sp-note { font-size:.78rem; color:var(--muted); margin-top:8px; }
-    .sp-note:empty { display:none; }
     .pc-col-hdr { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 6px; }
     .pc-col-hdr-sub { font-weight: 500; text-transform: none; letter-spacing: 0; opacity: .7; }
     .pc-bio-caption { text-align: center; font-size: .68rem; color: var(--muted); padding: 6px 0; border-bottom: 1px solid var(--line); text-transform: uppercase; letter-spacing: .05em; }
@@ -252,34 +229,8 @@
     </div>
   </div>
 
-  <!-- Custom scope: any slice of games (js/split-engine.js over data/{season}/splits/team-games.json) -->
-  <div class="split-panel" id="split-panel" hidden>
-    <div class="sp-row">
-      <div class="ctl-group"><span class="ctl-label">Games</span>
-        <div class="seg" id="sp-type">
-          <button data-v="all">All</button><button data-v="reg">Regular</button><button data-v="conf">Conference</button>
-          <button data-v="nonconf">Non-Conf</button><button data-v="post">Postseason</button></div></div>
-    </div>
-    <div class="sp-row sp-dates">
-      <div class="form-group narrow"><label for="sp-from">From</label><input type="date" id="sp-from"></div>
-      <div class="form-group narrow"><label for="sp-to">To</label><input type="date" id="sp-to"></div>
-      <div class="form-group narrow sp-save-wrap"><label>&nbsp;</label><button type="button" class="sp-save" id="sp-save" disabled>Save date range</button></div>
-      <div class="form-group narrow"><label for="sp-last">Last N games</label>
-        <select id="sp-last"><option value="0">All</option><option value="3">3</option><option value="5">5</option>
-          <option value="10">10</option><option value="15">15</option></select></div>
-    </div>
-    <div class="sp-msg" id="sp-msg"></div>
-    <div class="sp-row">
-      <div class="ctl-group"><span class="ctl-label">Venue</span>
-        <div class="seg sp-multi" id="sp-venue">
-          <button data-v="H">Home</button><button data-v="A">Away</button><button data-v="N">Neutral</button></div></div>
-      <div class="ctl-group"><span class="ctl-label">Opponent</span>
-        <div class="seg sp-multi" id="sp-quad">
-          <button data-v="1">Quad 1</button><button data-v="2">Quad 2</button><button data-v="3">Quad 3</button><button data-v="4">Quad 4</button></div></div>
-      <button type="button" class="cb-clear" id="sp-reset">Reset</button>
-    </div>
-    <div class="sp-note" id="sp-note"></div>
-  </div>
+  <!-- Custom scope: any slice of games (js/custom-scope.js + js/split-engine.js) -->
+  <div id="split-panel" hidden></div>
 
   <div class="early-note" id="early-note" hidden></div>
   <div class="count-label" id="count-label">Loading…</div>
@@ -358,6 +309,7 @@
 <script src="js/common.js"></script>
 <script src="js/percentile.js"></script>
 <script src="js/split-engine.js"></script>
+<script src="js/custom-scope.js"></script>
 <script src="js/court.js"></script>
 <script src="js/zone-chart.js"></script>
 <script src="js/games.js"></script>
@@ -462,112 +414,29 @@ async function init() {
   }
   sSel.value = SEASON;
   sSel.addEventListener("change", () => { SEASON = parseInt(sSel.value); TS = {all:null,reg:null,post:null,conf:null}; PCT_SORTED = {};
-    SPLIT_IX = null; SPLIT.from = SPLIT.to = "";
+    CS.invalidate();
     if (curScope === "split") loadScope("split").then(rows => { if (!rows.length) showScope("all"); reload(); });
     else reload(); });
-  bindSplitControls();
-  if (readSplitUrl() && (await loadScope("split")).length) showScope("split");
+  CS = CustomScope.create(document.getElementById("split-panel"), {
+    onChange: () => { if (curScope !== "split") return; computeSplit(); CS.writeUrl(true); reload(); } });
+  if (CS.readUrl() && (await loadScope("split")).length) showScope("split");
   await reload();
 }
 
-// ── Split: any slice of games, rated in the browser (option B: opponents at
-// their full-season ratings). Base rows = team-stats-all.json; quadrants use the
-// NCAA NET (net.json), else this site's own ranks when no NET exists yet.
-// Dates: from = the season's first game, to = today (the last game for a past
-// season). Typing in the boxes changes nothing until "Save date range" (or Enter).
-let SPLIT = { from:"", to:"", lastN:0, type:"all", venues:null, quads:null };
-let SPLIT_IX = null, SPLIT_NET = null, SPLIT_NET_FROM = null, SPLIT_SEASON = null;
-let SPLIT_DEF = { from:"", to:"" };
-const todayET = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-async function loadSplitData() {
-  if (SPLIT_SEASON === SEASON && SPLIT_IX) return true;
-  const [games, net] = await Promise.all([
-    loadJSON(`data/${SEASON}/splits/team-games.json`).catch(()=>null),
-    loadJSON(`data/${SEASON}/net.json`).catch(()=>null)]);
-  const base = await loadScope("all");
-  if (!games?.games?.length || !base.length) return false;
-  SPLIT_IX = SplitEngine.index(games); SPLIT_SEASON = SEASON;
-  if (net?.ranks) { SPLIT_NET = net.ranks; SPLIT_NET_FROM = `NCAA NET through ${new Date(net.through + "T12:00:00").toLocaleDateString("en-US", { month:"short", day:"numeric" })}`; }
-  else { SPLIT_NET = Object.fromEntries(base.map(r => [r.team_id, r.rank])); SPLIT_NET_FROM = "this site's ranks (no NET for this season)"; }
-  const d = SPLIT_IX.dates, last = d[d.length - 1];
-  SPLIT_DEF = { from: d[0], to: SEASON === CUR_SEASON ? (todayET() > last ? todayET() : last) : last };
-  if (!SPLIT.from) SPLIT.from = SPLIT_DEF.from;
-  if (!SPLIT.to) SPLIT.to = SPLIT_DEF.to;
-  return true;
-}
+// ── Custom scope: any slice of games, rated in the browser (option B: opponents
+// at their full-season ratings). Base rows = team-stats-all.json. The panel,
+// its state and the URL live in js/custom-scope.js.
+let CS = null;
 function computeSplit() {
-  const rows = SplitEngine.table(SplitEngine.games(SPLIT_IX, SPLIT, SPLIT_NET), TS.all, SPLIT_IX);
+  const rows = SplitEngine.table(CS.games(), TS.all, CS.ix);
   for (const r of rows) r.net_ppp = r.ppp != null && r.opp_ppp != null ? Math.round((r.ppp - r.opp_ppp) * 10) / 10 : null;
   TS.split = rows; delete PCT_SORTED.split;
-  const quadNote = SPLIT.quads ? `Quadrants use ${SPLIT_NET_FROM}. ` : "";
-  document.getElementById("sp-note").textContent = `${quadNote}D-I opponents only; opponents rated at their full-season level.`;
-}
-function syncSplitControls() {
-  document.getElementById("sp-from").value = SPLIT.from; document.getElementById("sp-to").value = SPLIT.to;
-  document.getElementById("sp-save").disabled = true; document.getElementById("sp-msg").textContent = "";
-  document.getElementById("sp-last").value = String(SPLIT.lastN);
-  document.querySelectorAll("#sp-type button").forEach(b => b.classList.toggle("on", b.dataset.v === SPLIT.type));
-  for (const [id, set] of [["sp-venue", SPLIT.venues], ["sp-quad", SPLIT.quads]])
-    document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle("on", !!set?.has(id === "sp-quad" ? +b.dataset.v : b.dataset.v)));
-}
-// The custom scope lives in the URL so it can be shared: ?scope=custom&from=&to=&last=&type=&venue=HA&quad=12
-// (dates only when they differ from the defaults).
-function writeSplitUrl() {
-  const q = new URLSearchParams(location.search);
-  for (const k of ["scope", "from", "to", "last", "type", "venue", "quad"]) q.delete(k);
-  if (curScope === "split") {
-    q.set("scope", "custom");
-    if (SPLIT.from && SPLIT.from !== SPLIT_DEF.from) q.set("from", SPLIT.from);
-    if (SPLIT.to && SPLIT.to !== SPLIT_DEF.to) q.set("to", SPLIT.to);
-    if (SPLIT.lastN) q.set("last", SPLIT.lastN); if (SPLIT.type !== "all") q.set("type", SPLIT.type);
-    if (SPLIT.venues) q.set("venue", [...SPLIT.venues].join("")); if (SPLIT.quads) q.set("quad", [...SPLIT.quads].join(""));
-  }
-  const qs = q.toString();
-  history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
-}
-function readSplitUrl() {
-  const q = new URLSearchParams(location.search);
-  if (!["custom", "split"].includes(q.get("scope"))) return false;
-  const set = (v, num) => v ? new Set([...v].map(c => num ? +c : c)) : null;
-  SPLIT = { from: q.get("from") || "", to: q.get("to") || "", lastN: +(q.get("last") || 0),
-            type: q.get("type") || "all", venues: set(q.get("venue")), quads: set(q.get("quad"), true) };
-  return true;
-}
-function bindSplitControls() {
-  const changed = () => { if (curScope !== "split") return; computeSplit(); writeSplitUrl(); reload(); };
-  const fromEl = document.getElementById("sp-from"), toEl = document.getElementById("sp-to");
-  const saveEl = document.getElementById("sp-save"), msgEl = document.getElementById("sp-msg");
-  const pending = () => { saveEl.disabled = fromEl.value === SPLIT.from && toEl.value === SPLIT.to; msgEl.textContent = ""; };
-  const saveDates = () => {
-    // A box left empty or half-typed falls back to its default.
-    const from = fromEl.value || SPLIT_DEF.from, to = toEl.value || SPLIT_DEF.to;
-    if (from > to) { msgEl.textContent = "The start date is after the end date."; return; }
-    SPLIT.from = from; SPLIT.to = to; syncSplitControls(); changed();
-  };
-  for (const el of [fromEl, toEl]) {
-    el.addEventListener("input", pending); el.addEventListener("change", pending);
-    el.addEventListener("keydown", (e) => { if (e.key === "Enter") saveDates(); });
-  }
-  saveEl.addEventListener("click", saveDates);
-  document.getElementById("sp-last").addEventListener("change", (e) => { SPLIT.lastN = +e.target.value; changed(); });
-  document.getElementById("sp-type").addEventListener("click", (e) => {
-    const b = e.target.closest("button"); if (!b) return;
-    SPLIT.type = b.dataset.v; syncSplitControls(); changed();
-  });
-  for (const [id, key, num] of [["sp-venue","venues"], ["sp-quad","quads",1]])
-    document.getElementById(id).addEventListener("click", (e) => {
-      const b = e.target.closest("button"); if (!b) return;
-      const v = num ? +b.dataset.v : b.dataset.v, set = new Set(SPLIT[key] ?? []);
-      set.has(v) ? set.delete(v) : set.add(v);
-      SPLIT[key] = set.size ? set : null; syncSplitControls(); changed();
-    });
-  document.getElementById("sp-reset").addEventListener("click", () => {
-    SPLIT = { ...SPLIT_DEF, lastN:0, type:"all", venues:null, quads:null }; syncSplitControls(); changed(); });
+  CS.setNote(`${CS.quadNote()}D-I opponents only; opponents rated at their full-season level.`);
 }
 
 async function loadScope(scope) {
   if (scope === "split") {
-    if (!(await loadSplitData())) return [];
+    if (!(await CS.load(SEASON, CUR_SEASON, await loadScope("all")))) return [];
     computeSplit();
     return TS.split;
   }
@@ -708,9 +577,8 @@ async function setScope(scope) {
 function showScope(scope) {
   curScope = scope;
   SCOPES.forEach(s => document.getElementById(SCOPE_BTN[s]).classList.toggle("active", s===scope));
-  document.getElementById("split-panel").hidden = scope !== "split";
-  if (scope === "split") syncSplitControls();
-  writeSplitUrl();
+  CS.show(scope === "split");
+  CS.writeUrl(scope === "split");
 }
 
 function setGroup(g) {
