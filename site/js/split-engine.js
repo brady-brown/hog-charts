@@ -137,7 +137,7 @@ const SplitEngine = (() => {
       out.push({
         team: b.team, short: b.short, team_id: tid, conf: b.conf, record: `${a.w}–${a.l}`,
         net_eff: off != null ? r1(off - def) : null, off_eff: r1(off), def_eff: r1(def),
-        sos: a.sosN ? r1(a.sos / a.sosN) : null, home_court: b.home_court, games: a.n,
+        sos: a.sosN ? r1(a.sos / a.sosN) : null, games: a.n,
         pace: a.paceN ? r1(a.pace / a.paceN) : r1(div(a.poss + a.oppPoss, 2 * a.n)),
         ppg: r1(o[S.pts] / a.n), rpg: r1(o[S.trb] / a.n), apg: r1(o[S.ast] / a.n),
         spg: r1(o[S.stl] / a.n), bpg: r1(o[S.blk] / a.n), tpg: r1(o[S.tov] / a.n),

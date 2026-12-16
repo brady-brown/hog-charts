@@ -140,9 +140,24 @@
     /* split panel */
     .split-panel { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; margin:-2px 0 12px; }
     .sp-row { display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px 16px; }
-    .sp-row + .sp-row { margin-top:10px; align-items:center; }
+    .sp-row { margin-top:12px; }
+    .sp-row:first-child { margin-top:0; }
+    .sp-row:not(.sp-dates) { align-items:center; }
+    .sp-save-wrap { flex:0 0 auto; }
+    .sp-save-wrap .sp-save { height:100%; min-height:42px; }
+    @media (max-width:760px) {
+      .sp-dates .form-group { flex:1 1 40%; min-width:0; }
+      .sp-dates input[type="date"] { min-width:0; }
+      .sp-save-wrap { flex:1 1 100%; } .sp-save-wrap label { display:none; } .sp-save-wrap .sp-save { width:100%; }
+    }
     .sp-row .form-group { margin:0; }
-    .sp-multi > button.on { background:var(--t1); color:#fff; }
+    .sp-multi > button.on, #sp-type > button.on { background:var(--t1); color:#fff; }
+    .sp-dates input[type="date"] { min-width:150px; }
+    .sp-save { background:var(--t1); color:#fff; border:none; border-radius:10px; padding:10px 14px; font:inherit;
+      font-size:.85rem; font-weight:700; cursor:pointer; white-space:nowrap; }
+    .sp-save:disabled { background:var(--card2); color:var(--dim); cursor:default; }
+    .sp-msg { font-size:.78rem; font-weight:600; color:#DC2626; margin-top:6px; }
+    .sp-msg:empty { display:none; }
     .sp-note { font-size:.78rem; color:var(--muted); margin-top:8px; }
     .sp-note:empty { display:none; }
     .pc-col-hdr { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 6px; }
@@ -217,14 +232,10 @@
       <button id="grp-advanced" onclick="setGroup('advanced')">Advanced</button>
       </div>
     </div>
-    <div class="ctl-group"><span class="ctl-label">Games</span>
+    <div class="ctl-group"><span class="ctl-label">Scope</span>
       <div class="col-toggle seg">
-        <button class="active" id="sc-all"  onclick="setScope('all')">All games</button>
-        <button id="sc-reg"  onclick="setScope('reg')">Regular</button>
-        <button id="sc-post" onclick="setScope('post')">Postseason</button>
-        <button id="sc-conf" onclick="setScope('conf')">Conference</button>
-        <button id="sc-nonconf" onclick="setScope('nonconf')">Non-Conf</button>
-        <button id="sc-split" onclick="setScope('split')">Split</button>
+        <button class="active" id="sc-all" onclick="setScope('all')">All games</button>
+        <button id="sc-split" onclick="setScope('split')">Custom</button>
       </div>
     </div>
     <div class="ctl-group"><span class="ctl-label">Values</span>
@@ -241,18 +252,23 @@
     </div>
   </div>
 
-  <!-- Split: any slice of games (js/split-engine.js over data/{season}/splits/team-games.json) -->
+  <!-- Custom scope: any slice of games (js/split-engine.js over data/{season}/splits/team-games.json) -->
   <div class="split-panel" id="split-panel" hidden>
     <div class="sp-row">
+      <div class="ctl-group"><span class="ctl-label">Games</span>
+        <div class="seg" id="sp-type">
+          <button data-v="all">All</button><button data-v="reg">Regular</button><button data-v="conf">Conference</button>
+          <button data-v="nonconf">Non-Conf</button><button data-v="post">Postseason</button></div></div>
+    </div>
+    <div class="sp-row sp-dates">
       <div class="form-group narrow"><label for="sp-from">From</label><input type="date" id="sp-from"></div>
       <div class="form-group narrow"><label for="sp-to">To</label><input type="date" id="sp-to"></div>
+      <div class="form-group narrow sp-save-wrap"><label>&nbsp;</label><button type="button" class="sp-save" id="sp-save" disabled>Save date range</button></div>
       <div class="form-group narrow"><label for="sp-last">Last N games</label>
         <select id="sp-last"><option value="0">All</option><option value="3">3</option><option value="5">5</option>
           <option value="10">10</option><option value="15">15</option></select></div>
-      <div class="form-group narrow"><label for="sp-type">Games</label>
-        <select id="sp-type"><option value="all">All games</option><option value="reg">Regular</option>
-          <option value="conf">Conference</option><option value="nonconf">Non-Conf</option><option value="post">Postseason</option></select></div>
     </div>
+    <div class="sp-msg" id="sp-msg"></div>
     <div class="sp-row">
       <div class="ctl-group"><span class="ctl-label">Venue</span>
         <div class="seg sp-multi" id="sp-venue">
@@ -354,7 +370,6 @@ const COL_GROUPS = {
     { key:"off_eff",   label:"Off",  dir:"desc", dec:1, grp:"adj", tip:"Offensive rating: points scored per 100 possessions, adjusted for defenses faced." },
     { key:"def_eff",   label:"Def",  dir:"asc",  dec:1, grp:"adj", tip:"Defensive rating: points allowed per 100 possessions, adjusted for offenses faced. Lower is better." },
     { key:"sos",       label:"SOS",  dir:"desc", signed:true, dec:1, grp:"adj", tip:"Strength of schedule: average net rating of opponents faced." },
-    { key:"home_court",label:"Home", dir:"desc", signed:true, dec:1, grp:"adj", tip:"Points this team's home court is worth in a prediction." },
     { key:"net_ppp",   label:"Net",     dir:"desc", signed:true, dec:1, grp:"raw", sep:true, tip:"Points scored minus allowed per 100 possessions — raw box score, not adjusted for schedule strength." },
     { key:"ppp",       label:"Off",     dir:"desc", dec:1, grp:"raw", tip:"Points scored per 100 possessions — raw box score, not adjusted for schedule strength." },
     { key:"opp_ppp",   label:"Def",     dir:"asc",  dec:1, grp:"raw", tip:"Points allowed per 100 possessions — raw box score, not adjusted for schedule strength. Lower is better." },
@@ -392,7 +407,7 @@ const COL_GROUPS = {
   ],
 };
 
-const SCOPES = ["all", "reg", "post", "conf", "nonconf", "split"];
+const SCOPES = ["all", "split"];   // the Scope switch: the nightly All-games table, or Custom (split engine)
 const SCOPE_FILE = {
   all:  "team-stats-all.json",
   reg:  "team-stats.json",
@@ -400,7 +415,7 @@ const SCOPE_FILE = {
   conf: "team-stats-conf.json",
   nonconf: "team-stats-nonconf.json",
 };
-const SCOPE_BTN = { all:"sc-all", reg:"sc-reg", post:"sc-post", conf:"sc-conf", nonconf:"sc-nonconf", split:"sc-split" };
+const SCOPE_BTN = { all:"sc-all", split:"sc-split" };
 // Default Min games per scope — teams play far fewer post/conf/nonconf games.
 const SCOPE_MIN_GAMES = { all:20, reg:20, post:1, conf:10, nonconf:5, split:1 };
 // Shown on the live season until the typical team has played this many games.
@@ -447,7 +462,7 @@ async function init() {
   }
   sSel.value = SEASON;
   sSel.addEventListener("change", () => { SEASON = parseInt(sSel.value); TS = {all:null,reg:null,post:null,conf:null}; PCT_SORTED = {};
-    SPLIT_IX = null;
+    SPLIT_IX = null; SPLIT.from = SPLIT.to = "";
     if (curScope === "split") loadScope("split").then(rows => { if (!rows.length) showScope("all"); reload(); });
     else reload(); });
   bindSplitControls();
@@ -458,8 +473,12 @@ async function init() {
 // ── Split: any slice of games, rated in the browser (option B: opponents at
 // their full-season ratings). Base rows = team-stats-all.json; quadrants use the
 // NCAA NET (net.json), else this site's own ranks when no NET exists yet.
+// Dates: from = the season's first game, to = today (the last game for a past
+// season). Typing in the boxes changes nothing until "Save date range" (or Enter).
 let SPLIT = { from:"", to:"", lastN:0, type:"all", venues:null, quads:null };
 let SPLIT_IX = null, SPLIT_NET = null, SPLIT_NET_FROM = null, SPLIT_SEASON = null;
+let SPLIT_DEF = { from:"", to:"" };
+const todayET = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 async function loadSplitData() {
   if (SPLIT_SEASON === SEASON && SPLIT_IX) return true;
   const [games, net] = await Promise.all([
@@ -470,13 +489,14 @@ async function loadSplitData() {
   SPLIT_IX = SplitEngine.index(games); SPLIT_SEASON = SEASON;
   if (net?.ranks) { SPLIT_NET = net.ranks; SPLIT_NET_FROM = `NCAA NET through ${new Date(net.through + "T12:00:00").toLocaleDateString("en-US", { month:"short", day:"numeric" })}`; }
   else { SPLIT_NET = Object.fromEntries(base.map(r => [r.team_id, r.rank])); SPLIT_NET_FROM = "this site's ranks (no NET for this season)"; }
-  const d = SPLIT_IX.dates;
-  for (const id of ["sp-from", "sp-to"]) { const el = document.getElementById(id); el.min = d[0]; el.max = d[d.length - 1]; }
+  const d = SPLIT_IX.dates, last = d[d.length - 1];
+  SPLIT_DEF = { from: d[0], to: SEASON === CUR_SEASON ? (todayET() > last ? todayET() : last) : last };
+  if (!SPLIT.from) SPLIT.from = SPLIT_DEF.from;
+  if (!SPLIT.to) SPLIT.to = SPLIT_DEF.to;
   return true;
 }
 function computeSplit() {
-  const f = { ...SPLIT, from: SPLIT.from || null, to: SPLIT.to || null };
-  const rows = SplitEngine.table(SplitEngine.games(SPLIT_IX, f, SPLIT_NET), TS.all, SPLIT_IX);
+  const rows = SplitEngine.table(SplitEngine.games(SPLIT_IX, SPLIT, SPLIT_NET), TS.all, SPLIT_IX);
   for (const r of rows) r.net_ppp = r.ppp != null && r.opp_ppp != null ? Math.round((r.ppp - r.opp_ppp) * 10) / 10 : null;
   TS.split = rows; delete PCT_SORTED.split;
   const quadNote = SPLIT.quads ? `Quadrants use ${SPLIT_NET_FROM}. ` : "";
@@ -484,17 +504,21 @@ function computeSplit() {
 }
 function syncSplitControls() {
   document.getElementById("sp-from").value = SPLIT.from; document.getElementById("sp-to").value = SPLIT.to;
-  document.getElementById("sp-last").value = String(SPLIT.lastN); document.getElementById("sp-type").value = SPLIT.type;
+  document.getElementById("sp-save").disabled = true; document.getElementById("sp-msg").textContent = "";
+  document.getElementById("sp-last").value = String(SPLIT.lastN);
+  document.querySelectorAll("#sp-type button").forEach(b => b.classList.toggle("on", b.dataset.v === SPLIT.type));
   for (const [id, set] of [["sp-venue", SPLIT.venues], ["sp-quad", SPLIT.quads]])
     document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle("on", !!set?.has(id === "sp-quad" ? +b.dataset.v : b.dataset.v)));
 }
-// The split lives in the URL so it can be shared: ?scope=split&from=&to=&last=&type=&venue=HA&quad=12
+// The custom scope lives in the URL so it can be shared: ?scope=custom&from=&to=&last=&type=&venue=HA&quad=12
+// (dates only when they differ from the defaults).
 function writeSplitUrl() {
   const q = new URLSearchParams(location.search);
   for (const k of ["scope", "from", "to", "last", "type", "venue", "quad"]) q.delete(k);
   if (curScope === "split") {
-    q.set("scope", "split");
-    if (SPLIT.from) q.set("from", SPLIT.from); if (SPLIT.to) q.set("to", SPLIT.to);
+    q.set("scope", "custom");
+    if (SPLIT.from && SPLIT.from !== SPLIT_DEF.from) q.set("from", SPLIT.from);
+    if (SPLIT.to && SPLIT.to !== SPLIT_DEF.to) q.set("to", SPLIT.to);
     if (SPLIT.lastN) q.set("last", SPLIT.lastN); if (SPLIT.type !== "all") q.set("type", SPLIT.type);
     if (SPLIT.venues) q.set("venue", [...SPLIT.venues].join("")); if (SPLIT.quads) q.set("quad", [...SPLIT.quads].join(""));
   }
@@ -503,7 +527,7 @@ function writeSplitUrl() {
 }
 function readSplitUrl() {
   const q = new URLSearchParams(location.search);
-  if (q.get("scope") !== "split") return false;
+  if (!["custom", "split"].includes(q.get("scope"))) return false;
   const set = (v, num) => v ? new Set([...v].map(c => num ? +c : c)) : null;
   SPLIT = { from: q.get("from") || "", to: q.get("to") || "", lastN: +(q.get("last") || 0),
             type: q.get("type") || "all", venues: set(q.get("venue")), quads: set(q.get("quad"), true) };
@@ -511,8 +535,25 @@ function readSplitUrl() {
 }
 function bindSplitControls() {
   const changed = () => { if (curScope !== "split") return; computeSplit(); writeSplitUrl(); reload(); };
-  for (const [id, key, num] of [["sp-from","from"], ["sp-to","to"], ["sp-last","lastN",1], ["sp-type","type"]])
-    document.getElementById(id).addEventListener("change", (e) => { SPLIT[key] = num ? +e.target.value : e.target.value; changed(); });
+  const fromEl = document.getElementById("sp-from"), toEl = document.getElementById("sp-to");
+  const saveEl = document.getElementById("sp-save"), msgEl = document.getElementById("sp-msg");
+  const pending = () => { saveEl.disabled = fromEl.value === SPLIT.from && toEl.value === SPLIT.to; msgEl.textContent = ""; };
+  const saveDates = () => {
+    // A box left empty or half-typed falls back to its default.
+    const from = fromEl.value || SPLIT_DEF.from, to = toEl.value || SPLIT_DEF.to;
+    if (from > to) { msgEl.textContent = "The start date is after the end date."; return; }
+    SPLIT.from = from; SPLIT.to = to; syncSplitControls(); changed();
+  };
+  for (const el of [fromEl, toEl]) {
+    el.addEventListener("input", pending); el.addEventListener("change", pending);
+    el.addEventListener("keydown", (e) => { if (e.key === "Enter") saveDates(); });
+  }
+  saveEl.addEventListener("click", saveDates);
+  document.getElementById("sp-last").addEventListener("change", (e) => { SPLIT.lastN = +e.target.value; changed(); });
+  document.getElementById("sp-type").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    SPLIT.type = b.dataset.v; syncSplitControls(); changed();
+  });
   for (const [id, key, num] of [["sp-venue","venues"], ["sp-quad","quads",1]])
     document.getElementById(id).addEventListener("click", (e) => {
       const b = e.target.closest("button"); if (!b) return;
@@ -521,7 +562,7 @@ function bindSplitControls() {
       SPLIT[key] = set.size ? set : null; syncSplitControls(); changed();
     });
   document.getElementById("sp-reset").addEventListener("click", () => {
-    SPLIT = { from:"", to:"", lastN:0, type:"all", venues:null, quads:null }; syncSplitControls(); changed(); });
+    SPLIT = { ...SPLIT_DEF, lastN:0, type:"all", venues:null, quads:null }; syncSplitControls(); changed(); });
 }
 
 async function loadScope(scope) {
@@ -657,7 +698,7 @@ async function setScope(scope) {
   if (scope === curScope) return;
   const rows = await loadScope(scope);
   if (!rows.length) {   // e.g. early season / no postseason — revert
-    alert(scope === "split" ? "Splits aren't available for this season yet." : "No team data for this scope yet.");
+    alert(scope === "split" ? "Custom scope isn't available for this season yet." : "No team data for this scope yet.");
     return;
   }
   showScope(scope);
@@ -770,7 +811,7 @@ function filtered() {
 
 // ── Stackable stat-threshold filters (same control as Player Stats) ─────────
 const STAT_FILTER_GROUPS = [
-  ["Ratings", [["net_eff","Net"],["off_eff","Off"],["def_eff","Def"],["sos","SOS"],["home_court","Home"],
+  ["Ratings", [["net_eff","Net"],["off_eff","Off"],["def_eff","Def"],["sos","SOS"],
                ["net_ppp","Net (no adj.)"],["ppp","Off (no adj.)"],["opp_ppp","Def (no adj.)"],["pace","Pace"]]],
   ["Box Score", [["ppg","PPG"],["rpg","RPG"],["apg","APG"],["spg","SPG"],["bpg","BPG"],["tpg","TOV/g"],["games","GP"]]],
   ["Advanced", [["ts","TS%"],["efg","eFG%"],["fg","FG%"],["fg3","3P%"],["ft","FT%"],["par3","3PAr"],["ftr","FTr"],
@@ -850,7 +891,7 @@ function fmtCol(r, c) {
   return v.toFixed(c.dec ?? 1);
 }
 function cellClass(r, c) {
-  if (c.key === "net_eff" || c.key === "net_ppp" || c.key === "sos" || c.key === "home_court") {
+  if (c.key === "net_eff" || c.key === "net_ppp" || c.key === "sos") {
     const v = r[c.key]; return v>0?"good":v<0?"bad":"";
   }
   return "";
@@ -921,7 +962,7 @@ function buildFooter() {
   if (!META) return;
   document.getElementById("footer-cap").textContent =
     `Built ${META.built_at?.slice(0,10)} · ${META.season} season · ${allRows.length} teams. `
-    + (curScope === "split" ? `Split ratings rate each opponent at its full-season level; `
+    + (curScope === "split" ? `Custom-scope ratings rate each opponent at its full-season level; `
                             : `Ratings are opponent-adjusted and re-solved for the selected game scope; `)
     + `Defense / TOV% — lower is better.`;
 }
@@ -1001,7 +1042,6 @@ function openModal(r) {
     modalRow("TOV% Forced", numStr(r.opp_tovp)),
     modalRow("Opp FTr",  pctStr(r.opp_ftr)),
     modalRow("SOS",      sgn(r.sos)),
-    modalRow("Home",     sgn(r.home_court)),
   ].join("");
 
   document.getElementById("pc-overlay").classList.add("open");
