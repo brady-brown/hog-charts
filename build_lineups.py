@@ -125,6 +125,12 @@ print("Preparing play-by-play + stints…")
 pbp = play_by_play_df.copy()
 pbp["sequence_number"]  = pd.to_numeric(pbp["sequence_number"], errors="coerce")
 pbp["score_value"]      = pd.to_numeric(pbp["score_value"], errors="coerce").fillna(0).astype(int)
+if "points_attempted" not in pbp.columns:
+    # Older sportsdataverse seasons (≤2024) lack the column; the play text names
+    # threes ("made Three Point Jumper") — agrees with the column on 99.96% of
+    # 2025's shots. Only FG3M/FG3A depend on it.
+    pbp["points_attempted"] = np.where(
+        pbp["text"].astype(str).str.contains("three point", case=False, na=False), 3, 2)
 pbp["points_attempted"] = pd.to_numeric(pbp["points_attempted"], errors="coerce")
 pbp["scoring_play"]     = pbp["scoring_play"].astype(bool)
 pbp["shooting_play"]    = pbp["shooting_play"].astype(bool)

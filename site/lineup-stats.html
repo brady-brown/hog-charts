@@ -170,27 +170,41 @@ let CUR_SEASON = null;
 
 // ── Custom scope: rebuild the combos in the browser from the Lineup Builder's
 // per-team stints (data/{season}/builder/{slug}.json), restricted to the games
-// the shared panel picks. Current season only, like the Builder.
+// the shared panel picks. Seasons without those stints (past seasons: the
+// archived play-by-play is missing too many substitutions to rebuild lineups)
+// fall back to the nightly tables, so Games: All / Conference still work there.
 let CS = null, CS_TEAMS = null;
-const BUILDER = {};          // slug → {payload, engine}
+const BUILDER = {};          // "{season}/{slug}" → {payload, engine}
 let CUSTOM_ROWS = null;      // size → rows for the team + filter on screen
+let CUSTOM_LIVE = false;     // true = rebuilt from stints; false = nightly tables only
 async function loadBuilder(slug) {
-  if (!BUILDER[slug]) {
+  const key = `${SEASON}/${slug}`;
+  if (!(key in BUILDER)) {
     const payload = await loadJSON(`data/${SEASON}/builder/${slug}.json`).catch(() => null);
-    BUILDER[slug] = payload ? { payload, engine: LineupEngine.index(payload) } : null;
+    BUILDER[key] = payload ? { payload, engine: LineupEngine.index(payload) } : null;
   }
-  return BUILDER[slug];
+  return BUILDER[key];
 }
 async function customReady() {
-  if (SEASON !== CUR_SEASON || !curSlug) return false;
+  if (!curSlug) return false;
   if (!CS_TEAMS) CS_TEAMS = (await loadJSON(`data/${SEASON}/team-stats-all.json`).catch(() => null))?.team_stats || [];
-  if (!(await CS.load(SEASON, CUR_SEASON, CS_TEAMS)) || !CS.ix.ids) return false;
+  if (!(await CS.load(SEASON, CUR_SEASON, CS_TEAMS))) return false;
   const b = await loadBuilder(curSlug);
-  return !!b && (b.payload.stride || 0) >= 17;
+  CUSTOM_LIVE = !!b && (b.payload.stride || 0) >= 17 && !!CS.ix.ids;
+  return true;
 }
 function computeCustom() {
   CUSTOM_ROWS = {};
-  const b = BUILDER[curSlug];
+  if (!CUSTOM_LIVE) {
+    // Nightly tables only: whole-season All or Conference, nothing narrower.
+    const st = CS.state, data = TEAM_DATA[`${SEASON}/${curSlug}`];
+    const plain = !st.lastN && !st.venues && !st.quads && st.from === CS.def.from && st.to === CS.def.to;
+    const table = plain && st.type === "all" ? data?.overall : plain && st.type === "conf" ? data?.conf : null;
+    CUSTOM_ROWS = table || {};
+    CS.setNote(table ? "" : "This season only has All and Conference lineup tables.");
+    return;
+  }
+  const b = BUILDER[`${SEASON}/${curSlug}`];
   if (!b) return;
   const tid = b.payload.team_id;
   const ids = CS.games().filter(r => r.tid === tid).map(r => CS.ix.ids[r.gi]);
@@ -332,8 +346,7 @@ async function setScope(scope) {
   if (scope === curScope) return;
   if (scope === "split") {
     if (!(await customReady())) {
-      alert(SEASON !== CUR_SEASON ? "Custom scope is only available for the current season."
-                                  : "Custom scope isn't available for this season yet.");
+      alert("Custom scope isn't available for this season yet.");
       return;
     }
     curScope = scope; computeCustom();
