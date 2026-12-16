@@ -319,8 +319,9 @@ const SCOPE_FILE = {
 };
 const SCOPE_BTN = { all: "ps-btn-all", split: "ps-btn-split" };
 // Default games/MPG floors per scope. Games scale down to the most anyone has
-// played (scaledMinGames), so a 3-game custom slice isn't blank.
-const SCOPE_MIN_GP  = { all: 15, reg: 15, post: 1, conf: 8, nonconf: 5, split: 15 };
+// played (scaledMinGames), so early-season tables aren't blank. Custom has no
+// games floor.
+const SCOPE_MIN_GP  = { all: 15, reg: 15, post: 1, conf: 8, nonconf: 5, split: 0 };
 const SCOPE_MIN_MPG = { all: 15, reg: 15, post: 1, conf: 10, nonconf: 10, split: 15 };
 
 let PS = { all: null, split: null };
@@ -377,7 +378,6 @@ function computeSplit() {
 function onSplitChange() {
   if (curScope !== "split") return;
   computeSplit(); CS.writeUrl(true);
-  applyScopeMinDefaults("split");
   allPlayers = PS.split;
   populateFilterDropdowns();
   render();
