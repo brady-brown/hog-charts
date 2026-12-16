@@ -981,85 +981,10 @@ for stats_csv_name, onoff_csv, stint_csv, team_ctx_name, assist_share_csv, min_g
 # 4. lineup-stats.json  (per-team lineup combo files + index)
 # ===========================================================================
 print("\nBuilding lineup files…")
-LINEUP_COLUMNS_TO_KEEP = [
-    "Combo", "Mins", "Avg_Poss", "NetRtg", "ORtg", "DRtg",
-    "AST_100", "TOV_100", "REB_100", "STL_100", "BLK_100"
-]
-# Minimum avg possessions for a combo to appear (to avoid tiny sample noise).
-LINEUP_MIN_POSS_OVERALL  = {"1": 100, "2": 75, "3": 75, "5": 25}
-LINEUP_MIN_POSS_CONF     = {"1": 50,  "2": 40, "3": 40, "5": 15}
-LINEUP_ROUND_COLS = [
-    "Mins", "Avg_Poss", "NetRtg", "ORtg", "DRtg",
-    "AST_100", "TOV_100", "REB_100", "STL_100", "BLK_100"
-]
-
-
-def load_lineup_csv(combo_size, game_scope, min_avg_possessions):
-    """Load one of the 8 lineup CSVs and filter to minimum possessions.
-
-    Returns (dict_by_team, set_of_team_names).
-    """
-    scope_label  = "overall" if game_scope == "all" else "conference"
-    csv_filename = os.path.join(PROJECT_ROOT, f"{combo_size}_man_{scope_label}_stats_{SEASON}.csv")
-    if not os.path.exists(csv_filename):
-        return {}, set()
-
-    lineup_df = pd.read_csv(csv_filename)
-    lineup_df = lineup_df[lineup_df["Avg_Poss"] >= min_avg_possessions].copy()
-    columns_present    = [c for c in LINEUP_COLUMNS_TO_KEEP if c in lineup_df.columns]
-    round_cols_present = [c for c in LINEUP_ROUND_COLS      if c in lineup_df.columns]
-    lineup_df[round_cols_present] = lineup_df[round_cols_present].round(1)
-
-    combos_by_team = {}
-    team_names_seen = set()
-    for team_name, team_group in lineup_df.groupby("Team"):
-        team_names_seen.add(team_name)
-        combos_by_team[str(team_name)] = (
-            team_group[columns_present].sort_values("NetRtg", ascending=False).to_dict("records")
-        )
-    return combos_by_team, team_names_seen
-
-
-all_team_names_across_sizes = set()
-overall_combos_by_size      = {}    # {"1": {team: [records]}, "2": ..., ...}
-conference_combos_by_size   = {}
-
+from hoglib.lineup_files import write_lineup_files
 most_games_played = leader_games(net_ratings_df["games"])
-for combo_size in ["1", "2", "3", "5"]:
-    overall_combos, overall_teams = load_lineup_csv(combo_size, "all",  scaled_min_possessions(LINEUP_MIN_POSS_OVERALL[combo_size], most_games_played))
-    overall_combos_by_size[combo_size] = overall_combos
-    all_team_names_across_sizes |= overall_teams
-    print(f"  {combo_size}-man overall:     "
-          f"{sum(len(v) for v in overall_combos.values()):5d} combos, {len(overall_combos)} teams")
-
-    conf_combos, _ = load_lineup_csv(combo_size, "conf", scaled_min_possessions(LINEUP_MIN_POSS_CONF[combo_size], most_games_played))
-    conference_combos_by_size[combo_size] = conf_combos
-    print(f"  {combo_size}-man conference:  "
-          f"{sum(len(v) for v in conf_combos.values()):5d} combos, {len(conf_combos)} teams")
-
-# Write one JSON file per team so the browser downloads ~20KB instead of ~10MB.
-LINEUPS_PER_TEAM_DIR = os.path.join(SEASON_DATA_DIR, "lineups")
-os.makedirs(LINEUPS_PER_TEAM_DIR, exist_ok=True)
-team_slug_map = {}
-for team_name in sorted(all_team_names_across_sizes):
-    team_slug = slugify(team_name)
-    team_slug_map[team_name] = team_slug
-    per_team_data = {
-        "team":    team_name,
-        "overall": {size: overall_combos_by_size[size].get(team_name, [])     for size in ["1","2","3","5"]},
-        "conf":    {size: conference_combos_by_size[size].get(team_name, [])  for size in ["1","2","3","5"]},
-    }
-    team_lineup_path = os.path.join(LINEUPS_PER_TEAM_DIR, f"{team_slug}.json")
-    with open(team_lineup_path, "w") as lineup_file:
-        lineup_file.write(json.dumps(sanitize_for_json(per_team_data), separators=(",", ":")))
-
-print(f"  lineup files:          {len(team_slug_map):5d} teams → lineups/{{slug}}.json")
-
-# Small index file: just the list of teams and their slugs for the dropdown.
-write_json(
-    {"teams": sorted(all_team_names_across_sizes), "slugs": team_slug_map, "meta": build_metadata},
-    "lineup-index.json"
-)
+team_slug_map = write_lineup_files(SEASON_DATA_DIR, SEASON, PROJECT_ROOT,
+                                   most_games_played, build_metadata)
 
 
 # ===========================================================================
@@ -1424,13 +1349,9 @@ print("\n  Done. Serve site/ with: python -m http.server 8000 --directory site")
 # json_records                 list    to_dict("records") output with None for NaN.
 #
 # --- Lineup section ---
-# LINEUP_COLUMNS_TO_KEEP       list    Stat columns preserved in lineup JSON.
-# LINEUP_MIN_POSS_OVERALL/CONF dict    {combo_size: min_avg_poss} thresholds.
-# overall_combos_by_size       dict    {"1": {team: [records]}, ...} for all games.
-# conference_combos_by_size    dict    Same structure, conference games only.
-# all_team_names_across_sizes  set     Union of all team names across combo sizes.
+# (columns, possession floors and file layout live in hoglib/lineup_files.py)
+# most_games_played            int     Leader games played (scales the floors).
 # team_slug_map                dict    {team_name: url_slug}.
-# LINEUPS_PER_TEAM_DIR         str     Directory for per-team lineup JSON files.
 #
 # --- Shot section ---
 # all_shots_df                 DataFrame  Raw PBP shot rows from shots_{SEASON}.parquet.

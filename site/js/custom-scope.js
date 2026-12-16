@@ -112,6 +112,7 @@
         cs.def = { from: d[0], to: season === curSeason ? (todayET() > last ? todayET() : last) : last };
         if (!cs.state.from) cs.state.from = cs.def.from;
         if (!cs.state.to) cs.state.to = cs.def.to;
+        if (!el.hidden) sync();      // a season switch with the panel open: show the new dates
         return true;
       },
       invalidate() { cs.ix = null; cs.season = null; cs.state.from = cs.state.to = ""; },
