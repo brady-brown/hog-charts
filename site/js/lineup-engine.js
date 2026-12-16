@@ -6,12 +6,16 @@
 
      roster : [{id, n}]                        index-addressable
      games  : ESPN game ids this team played
-     stints : flat ints, 12 per row —
-              [p0..p4, PF, Poss_Off×10, PA, Poss_Def×10, secs, scope_bits, game]
+     stride : ints per stints row (17; older payloads: 12, or 11 with no games)
+     poss_scale : possessions are stored ×poss_scale as ints (100; older: 10)
+     stints : flat ints, `stride` per row —
+              [p0..p4, PF, Poss_Off×scale, PA, Poss_Def×scale, secs, scope_bits, game,
+               AST, TOV, REB, STL, BLK]
               pN are roster indices of OUR five on the floor. Possessions are
-              stored ×10 as ints because 0.44·FTA makes them fractional. game
-              indexes `games`. (Payloads written before games existed have 11
-              per row and no game; they still work for the named scopes.)
+              stored ×poss_scale as ints because 0.44·FTA makes them fractional. game
+              indexes `games`; the box counts are ours, for combos().
+              (Payloads written before games existed have 11 per row and no
+              game; they still work for the named scopes.)
      shots  : flat ints, 2 per shot — [stint_index, code]
               code = zone_index×4 + made×2 + is_our_shot
               is_our_shot=0 means the OPPONENT took it, i.e. our defense was on
@@ -38,7 +42,7 @@ const LineupEngine = (function () {
   /** Bitmask per stint for fast membership tests. Rosters run well under 32
       players in practice; beyond that fall back to a Set per stint. */
   function index(payload) {
-    const stride = payload.games ? 12 : 11;
+    const stride = payload.stride || (payload.games ? 12 : 11);
     const n = payload.stints.length / stride;
     const masks = new Uint32Array(n);
     const wide = payload.roster.length > 31 ? [] : null;
@@ -52,7 +56,7 @@ const LineupEngine = (function () {
       }
       if (wide) wide.push(set); else masks[s] = m;
     }
-    return { n, masks, wide, payload, stride };
+    return { n, masks, wide, payload, stride, scale: payload.poss_scale || 10 };
   }
 
   /** A custom scope: only stints from these ESPN game ids. Pass the result
@@ -65,7 +69,7 @@ const LineupEngine = (function () {
   // Does stint s belong to `scope` (a scope name or a gameFilter result)?
   function _inScope(ix, s, scope) {
     const S = ix.payload.stints, o = s * ix.stride;
-    if (scope && typeof scope === "object") return ix.stride === 12 && !!scope.games[S[o + 11]];
+    if (scope && typeof scope === "object") return ix.stride >= 12 && !!scope.games[S[o + 11]];
     return !!(S[o + 10] & (SCOPE_MASK[scope] ?? SCOPE_MASK.all));
   }
 
@@ -109,7 +113,7 @@ const LineupEngine = (function () {
       pf += S[o + 5]; possFor += S[o + 6]; pa += S[o + 7]; possAgainst += S[o + 8];
       secs += S[o + 9];
     }
-    possFor /= 10; possAgainst /= 10;
+    possFor /= ix.scale; possAgainst /= ix.scale;
     if (possFor <= 0 && possAgainst <= 0) return null;
     const mins = secs / 60;
     const ortg = possFor > 0 ? pf / possFor * 100 : null;
@@ -162,6 +166,60 @@ const LineupEngine = (function () {
     });
   }
 
+  /** Lineup Stats rows for one scope: every `size`-man combination (1, 2, 3 or
+      5) of the five-man units in it, rolled up exactly as build_lineups.py's
+      compute_combo_stats does — sum the units, then rate. Names are sorted
+      alphabetically inside a combo, as there. Box rates are null on payloads
+      without box counts. */
+  function combos(ix, size, scope) {
+    const S = ix.payload.stints, st = ix.stride, R = ix.payload.roster, hasBox = st >= 17;
+    // 1. five-man units in scope
+    const units = new Map();
+    for (let s = 0; s < ix.n; s++) {
+      if (!_inScope(ix, s, scope)) continue;
+      const o = s * st;
+      const five = [S[o], S[o + 1], S[o + 2], S[o + 3], S[o + 4]].map((i) => R[i].n).sort();
+      const key = five.join("\u0001");
+      let u = units.get(key);
+      if (!u) units.set(key, u = { five, v: new Float64Array(10) });
+      const v = u.v;
+      v[0] += S[o + 5]; v[1] += S[o + 6]; v[2] += S[o + 7]; v[3] += S[o + 8]; v[4] += S[o + 9];
+      if (hasBox) for (let k = 0; k < 5; k++) v[5 + k] += S[o + 12 + k];
+    }
+    // 2. every size-man subset of each unit
+    const acc = new Map();
+    const pick = (arr, k, start, cur, out) => {
+      if (cur.length === k) { out.push(cur.slice()); return; }
+      for (let i = start; i < arr.length; i++) { cur.push(arr[i]); pick(arr, k, i + 1, cur, out); cur.pop(); }
+    };
+    for (const u of units.values()) {
+      const subs = []; pick(u.five, +size, 0, [], subs);
+      for (const c of subs) {
+        const key = c.join(", ");
+        let a = acc.get(key);
+        if (!a) acc.set(key, a = new Float64Array(10));
+        for (let k = 0; k < 10; k++) a[k] += u.v[k];
+      }
+    }
+    // 3. rate
+    const r1 = (x) => (x == null || !isFinite(x) ? null : Math.round(x * 10) / 10);
+    const r2 = (x) => (x == null || !isFinite(x) ? null : Math.round(x * 100) / 100);
+    const out = [];
+    for (const [Combo, a] of acc) {
+      const pf = a[0], possOff = a[1] / ix.scale, pa = a[2];
+      const possDef = a[3] > 0 ? a[3] / ix.scale : possOff;        // fall back as build_lineups does
+      const ortg = possOff > 0 ? pf / possOff * 100 : null, drtg = possDef > 0 ? pa / possDef * 100 : null;
+      const per100 = (x) => (hasBox && possOff > 0 ? r2(x / possOff * 100) : null);
+      out.push({
+        Combo, Mins: r1(a[4] / 60), Avg_Poss: r1((possOff + possDef) / 2),
+        NetRtg: r2((ortg ?? 0) - (drtg ?? 0)), ORtg: r1(ortg), DRtg: r1(drtg),
+        AST_100: per100(a[5]), TOV_100: per100(a[6]), REB_100: per100(a[7]),
+        STL_100: per100(a[8]), BLK_100: per100(a[9]),
+      });
+    }
+    return out;
+  }
+
   /** The headline call: ratings + both shot profiles for one filter. */
   function filter(ix, onIdxs, offIdxs, scope) {
     const sel = selectStints(ix, onIdxs, offIdxs, scope);
@@ -174,5 +232,5 @@ const LineupEngine = (function () {
   }
 
   return { index, filter, minutes, selectStints, agg, zoneProfile, buckets,
-           gameFilter, BUCKETS, SCOPE_MASK };
+           gameFilter, combos, BUCKETS, SCOPE_MASK };
 })();

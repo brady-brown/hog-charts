@@ -18,10 +18,14 @@ which game), so merging them changes no total.
 
 Encoding (keep in step with site/js/lineup-engine.js):
     games   ESPN game ids this team played, as strings
-    stints  12 ints per row — [p0..p4, PF, Poss_Off×10, PA, Poss_Def×10,
-                               seconds, scope_bits, game]
-            pN index into `roster`; possessions are ×10 because 0.44·FTA
-            makes them fractional; game indexes `games`.
+    stride  ints per stints row (17)
+    poss_scale  possessions are stored ×poss_scale (100) as ints, because
+            0.44·FTA makes them fractional; one row per five per game means
+            many rows, so ×10 rounding drifted visibly once summed
+    stints  [p0..p4, PF, Poss_Off×scale, PA, Poss_Def×scale, seconds,
+             scope_bits, game, AST, TOV, REB, STL, BLK]
+            pN index into `roster`; game indexes `games`. The box counts are our
+            team's, for the Lineup Stats custom scope's per-100 columns.
     shots   2 ints per shot — [row_index, code]
             code = zone_index×4 + made×2 + is_our_shot
 """
@@ -33,8 +37,10 @@ import numpy as np
 
 from hoglib.io import sanitize_for_json, slugify
 
+POSS_SCALE = 100
 UNIT_KEY = ["team_id", "game_id", "p1", "p2", "p3", "p4", "p5", "scope"]
 SUM_COLS = ["PF", "PA", "Poss_Off", "Poss_Def", "Seconds"]
+BOX_COLS = ["AST", "TOV", "REB", "STL", "BLK"]
 
 
 def write_builder(season_dir, stints_df, shots_df, box_df):
@@ -47,7 +53,10 @@ def write_builder(season_dir, stints_df, shots_df, box_df):
                   .set_index("team_id")["team_display_name"].to_dict())
 
     # --- collapse stints into one row per (team, game, five, scope) ----------
-    units = (stints_df.groupby(UNIT_KEY, as_index=False)[SUM_COLS].sum()
+    box_cols = [c for c in BOX_COLS if c in stints_df.columns]   # older parquets lack them
+    box_cols = box_cols if len(box_cols) == len(BOX_COLS) else []
+    stride = 12 + len(box_cols)
+    units = (stints_df.groupby(UNIT_KEY, as_index=False)[SUM_COLS + box_cols].sum()
              .sort_values(UNIT_KEY))
     # Index of each row inside its team's payload — what the shot array points at.
     units["payload_index"] = units.groupby("team_id").cumcount()
@@ -82,9 +91,10 @@ def write_builder(season_dir, stints_df, shots_df, box_df):
             game = str(row.game_id)
             if game not in game_index:
                 game_index[game] = len(game_index)
-            values += [int(round(row.PF)), int(round(row.Poss_Off * 10)),
-                       int(round(row.PA)), int(round(row.Poss_Def * 10)),
+            values += [int(round(row.PF)), int(round(row.Poss_Off * POSS_SCALE)),
+                       int(round(row.PA)), int(round(row.Poss_Def * POSS_SCALE)),
                        int(round(row.Seconds)), int(row.scope), game_index[game]]
+            values += [int(round(getattr(row, c))) for c in box_cols]
 
         team_shots = shots_by_team.get(team_id)
         shot_values = []
@@ -101,6 +111,8 @@ def write_builder(season_dir, stints_df, shots_df, box_df):
             "team_id": int(team_id),
             "roster": [{"id": int(pid), "n": str(player_names.get(pid, pid))} for pid in roster_index],
             "games": list(game_index),
+            "stride": stride,
+            "poss_scale": POSS_SCALE,
             "stints": values,
             "shots": shot_values,
         }

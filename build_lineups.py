@@ -278,7 +278,10 @@ builder_stints = lineup_stints[
     lineup_stints["team_id"].isin(qualifying_team_ids)
     & (lineup_stints["lineup"].apply(len) == 5)
 ].copy()
-_has_content = (builder_stints[["PF", "PA", "Poss_Off", "Poss_Def", "Seconds"]] > 0).any(axis=1)
+# Box counts the Lineup Stats custom scope rebuilds its per-100 columns from.
+builder_stints["REB"] = builder_stints["ORB"] + builder_stints["DRB"]
+BUILDER_BOX_COLS = ["AST", "TOV", "REB", "STL", "BLK"]
+_has_content = (builder_stints[["PF", "PA", "Poss_Off", "Poss_Def", "Seconds"] + BUILDER_BOX_COLS] > 0).any(axis=1)
 builder_stints = builder_stints[_has_content]
 
 _sorted_lineups = np.array([sorted(lu) for lu in builder_stints["lineup"]], dtype="int64")
@@ -291,7 +294,7 @@ builder_stints["team_id"] = builder_stints["team_id"].astype("int64")
 builder_stints = builder_stints.sort_values(["team_id", "game_id", "stint_id"])
 
 BUILDER_STINT_COLS = (["game_id", "stint_id", "team_id"] + [f"p{i}" for i in range(1, 6)]
-                      + ["PF", "PA", "Poss_Off", "Poss_Def", "Seconds", "scope"])
+                      + ["PF", "PA", "Poss_Off", "Poss_Def", "Seconds", "scope"] + BUILDER_BOX_COLS)
 builder_stints[BUILDER_STINT_COLS].to_parquet(
     f"lineup_builder_stints_{SEASON}.parquet", index=False)
 
