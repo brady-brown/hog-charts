@@ -58,7 +58,7 @@ const SplitEngine = (() => {
       push(away, { gi, date, flags, tid: away, opp: home, venue: neutral ? "N" : "A", own: as, vs: hs });
     });
     for (const rows of byTeam.values()) rows.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.gi - b.gi));
-    return { byTeam, at, gameTeams, dates: payload.dates, season: payload.season };
+    return { byTeam, at, gameTeams, ids: payload.ids || null, dates: payload.dates, season: payload.season };
   }
 
   function quad(oppRank, venue) {

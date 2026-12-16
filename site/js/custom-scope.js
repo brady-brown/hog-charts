@@ -39,6 +39,11 @@
     .sp-msg:empty { display:none; }
     .sp-note { font-size:.78rem; color:var(--muted); margin-top:8px; }
     .sp-note:empty { display:none; }
+    .split-panel .cb-clear {
+      background: none; border: none; color: var(--muted); cursor: pointer;
+      font-size: .78rem; font-weight: 700; text-decoration: underline; padding: 0;
+    }
+    .split-panel .cb-clear:hover { color:var(--t1); }
     @media (max-width:760px) {
       .sp-dates .form-group { flex:1 1 40%; min-width:0; }
       .sp-dates input[type="date"] { min-width:0; }
