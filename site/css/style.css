@@ -320,6 +320,7 @@ select, input[type="text"], input[type="number"], input[type="date"] {
   appearance: none;
   -webkit-appearance: none;
 }
+input[type="date"] { color-scheme: dark; }   /* light calendar icon + picker on the dark theme */
 select:focus, input:focus {
   outline: none;
   border-color: #4B5E7A;
