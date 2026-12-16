@@ -216,7 +216,7 @@ async function loadOverview() {
   document.getElementById("tp-def").innerHTML = [
     row("Def (raw)", num(r.opp_ppp)), row("Opp eFG%", pct(r.opp_efg)), row("Opp 3P%", pct(r.opp_fg3)),
     row("DRB%", num(r.drbp)), row("TOV% Forced", num(r.opp_tovp)), row("Opp FTr", pct(r.opp_ftr)),
-    row("SOS", sgn(r.sos)), row("Home", sgn(r.home_court)),
+    row("SOS", sgn(r.sos)),
   ].join("");
 
   const card = document.getElementById("tp-shots-card");
