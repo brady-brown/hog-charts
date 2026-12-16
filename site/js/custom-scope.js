@@ -10,6 +10,7 @@
      await cs.load(season, curSeason, baseTeamRows)  → false when no split data
      cs.games()        team-game rows that pass the filter (SplitEngine.games)
      cs.ix             SplitEngine index for the loaded season
+     cs.gameIds(tid)   Set of ESPN game ids (strings) a team played in the filter
      cs.quadNote()     "Quadrants use …. " when a quadrant filter is on, else ""
      cs.setNote(text)  the line under the panel
      cs.show(on)       show/hide the panel (syncs the controls when shown)
@@ -117,6 +118,10 @@
       },
       invalidate() { cs.ix = null; cs.season = null; cs.state.from = cs.state.to = ""; },
       games() { return SplitEngine.games(cs.ix, cs.state, cs.net); },
+      gameIds(tid) {
+        if (!cs.ix?.ids) return null;
+        return new Set(cs.games().filter((r) => r.tid === Number(tid)).map((r) => cs.ix.ids[r.gi]));
+      },
       quadNote() { return cs.state.quads ? `Quadrants use ${cs.netFrom}. ` : ""; },
       setNote(text) { $("note").textContent = text; },
       show(on) { el.hidden = !on; if (on) sync(); },

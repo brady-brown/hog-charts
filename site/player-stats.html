@@ -964,6 +964,7 @@ function render() {
 function openModal(p) {
   PlayerCard.open(p, {
     season: SEASON, curSeason: CUR_SEASON, hasOnOff: HAS_ONOFF,
+    gameIds: curScope === "split" && p.tid != null ? CS.gameIds(p.tid) : null,   // Games tab: only the scope's games
   });
 }
 function closeModal() { PlayerCard.close(); }

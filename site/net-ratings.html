@@ -956,8 +956,10 @@ async function loadTeamGames(r) {
   table.innerHTML = "";
   const file = await Games.teamFile(SEASON, r.team_id);
   if (request !== teamGamesRequest) return;
-  const games = [...(file?.games ?? [])].reverse();          // newest first
-  if (!games.length) { status.textContent = "No games yet."; return; }
+  // Custom scope: only the games in the current filter.
+  const inScope = curScope === "split" ? CS.gameIds(r.team_id) : null;
+  const games = (file?.games ?? []).filter(g => !inScope || inScope.has(String(g.g))).reverse();   // newest first
+  if (!games.length) { status.textContent = inScope ? "No games in this scope." : "No games yet."; return; }
   status.textContent = "";
   const { shortDate, opponentLabel, shootLine } = Games;
   const cols = ["FG", "3P", "FT", "REB", "AST", "TOV", "STL", "BLK"];
