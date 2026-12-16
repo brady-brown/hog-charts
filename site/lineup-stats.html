@@ -93,13 +93,10 @@
       <button onclick="setSize('3')">3-Man</button>
       <button onclick="setSize('5')">5-Man</button>
     </div>
-    <div class="ctl-group"><span class="ctl-label">Games</span>
+    <div class="ctl-group"><span class="ctl-label">Scope</span>
       <div class="seg">
-        <button class="active" id="btn-all"  onclick="setScope('all')">All games</button>
-        <button disabled title="Not available for lineups">Regular</button>
-        <button disabled title="Not available for lineups">Postseason</button>
-        <button id="btn-conf" onclick="setScope('conf')">Conference</button>
-        <button disabled title="Not available for lineups">Non-Conf</button>
+        <button class="active" id="btn-all" onclick="setScope('all')">All games</button>
+        <button id="btn-split" onclick="setScope('split')">Custom</button>
       </div>
     </div>
   </div>
@@ -123,6 +120,10 @@
       <input type="number" id="min-poss" value="0" min="0" max="2000" step="25">
     </div>
   </div>
+
+  <!-- Custom scope: any slice of games, rebuilt from the Lineup Builder's
+       stints (js/custom-scope.js + js/split-engine.js + js/lineup-engine.js) -->
+  <div id="split-panel" hidden></div>
 
   <div class="count-label" id="count-label">Loading…</div>
 
@@ -157,11 +158,46 @@
 </div>
 
 <script src="js/common.js"></script>
+<script src="js/lineup-engine.js"></script>
+<script src="js/split-engine.js"></script>
+<script src="js/custom-scope.js"></script>
 <script>
 let INDEX    = null;   // lineup-index.json: {teams, slugs, meta}
 let TEAM_DATA = {};    // cache: "{season}/{slug}" → parsed team JSON
 let curSize  = "1";
-let curScope = "all";
+let curScope = "all";       // "all" = nightly tables, "split" = Custom
+let CUR_SEASON = null;
+
+// ── Custom scope: rebuild the combos in the browser from the Lineup Builder's
+// per-team stints (data/{season}/builder/{slug}.json), restricted to the games
+// the shared panel picks. Current season only, like the Builder.
+let CS = null, CS_TEAMS = null;
+const BUILDER = {};          // slug → {payload, engine}
+let CUSTOM_ROWS = null;      // size → rows for the team + filter on screen
+async function loadBuilder(slug) {
+  if (!BUILDER[slug]) {
+    const payload = await loadJSON(`data/${SEASON}/builder/${slug}.json`).catch(() => null);
+    BUILDER[slug] = payload ? { payload, engine: LineupEngine.index(payload) } : null;
+  }
+  return BUILDER[slug];
+}
+async function customReady() {
+  if (SEASON !== CUR_SEASON || !curSlug) return false;
+  if (!CS_TEAMS) CS_TEAMS = (await loadJSON(`data/${SEASON}/team-stats-all.json`).catch(() => null))?.team_stats || [];
+  if (!(await CS.load(SEASON, CUR_SEASON, CS_TEAMS)) || !CS.ix.ids) return false;
+  const b = await loadBuilder(curSlug);
+  return !!b && (b.payload.stride || 0) >= 17;
+}
+function computeCustom() {
+  CUSTOM_ROWS = {};
+  const b = BUILDER[curSlug];
+  if (!b) return;
+  const tid = b.payload.team_id;
+  const ids = CS.games().filter(r => r.tid === tid).map(r => CS.ix.ids[r.gi]);
+  const filter = LineupEngine.gameFilter(b.engine, ids);
+  for (const size of ["1", "2", "3", "5"]) CUSTOM_ROWS[size] = LineupEngine.combos(b.engine, size, filter);
+  CS.setNote(`${CS.quadNote()}D-I opponents only.`);
+}
 let sortCol  = "Avg_Poss";
 let sortDir  = "desc";
 let SEASON   = null;
@@ -196,11 +232,15 @@ async function init() {
     });
     const wantedSeason = Number(new URLSearchParams(location.search).get("season"));
     SEASON = seasons.includes(wantedSeason) ? wantedSeason : seasons[0];
+    CUR_SEASON = seasons[0];
   } else {
-    SEASON = new Date().getFullYear();
+    SEASON = new Date().getFullYear(); CUR_SEASON = SEASON;
   }
   sSel.value = SEASON;
-  sSel.addEventListener("change", () => { SEASON = parseInt(sSel.value); reload(); });
+  sSel.addEventListener("change", () => { SEASON = parseInt(sSel.value); CS.invalidate(); reload(); });
+  CS = CustomScope.create(document.getElementById("split-panel"), {
+    onChange: () => { if (curScope !== "split") return; CS.writeUrl(true); computeCustom(); render(); } });
+  const wantCustom = CS.readUrl();
   tSel.addEventListener("change", () => loadTeam(tSel.value));
   document.getElementById("min-poss").addEventListener("input", render);
   document.getElementById("search").addEventListener("input", render);
@@ -218,14 +258,14 @@ async function init() {
   });
 
   await reload();
+  if (wantCustom) await setScope("split");
 }
 
 async function reload() {
   INDEX   = null;
   curSlug = null;
   curScope = "all";
-  document.getElementById("btn-all").classList.add("active");
-  document.getElementById("btn-conf").classList.remove("active");
+  markScope();
 
   INDEX = await loadJSON(`data/${SEASON}/lineup-index.json`);
   if (!INDEX?.teams?.length) {
@@ -262,6 +302,10 @@ async function loadTeam(team) {
     TEAM_DATA[cacheKey] = data;
   }
   NAME_IDS = {};
+  if (curScope === "split") {
+    if (await customReady()) computeCustom();
+    else { curScope = "all"; markScope(); }
+  }
   render();
   const season = SEASON;
   const ids = await loadNameIds(season, team);
@@ -278,10 +322,23 @@ function setSize(s) {
   render();
 }
 
-function setScope(scope) {
-  curScope = scope;
-  document.getElementById("btn-all").classList.toggle("active",  scope === "all");
-  document.getElementById("btn-conf").classList.toggle("active", scope === "conf");
+function markScope() {
+  document.getElementById("btn-all").classList.toggle("active", curScope === "all");
+  document.getElementById("btn-split").classList.toggle("active", curScope === "split");
+  CS?.show(curScope === "split");
+  CS?.writeUrl(curScope === "split");
+}
+async function setScope(scope) {
+  if (scope === curScope) return;
+  if (scope === "split") {
+    if (!(await customReady())) {
+      alert(SEASON !== CUR_SEASON ? "Custom scope is only available for the current season."
+                                  : "Custom scope isn't available for this season yet.");
+      return;
+    }
+    curScope = scope; computeCustom();
+  } else curScope = scope;
+  markScope();
   render();
 }
 
@@ -290,8 +347,7 @@ function getRows() {
   const cacheKey = `${SEASON}/${curSlug}`;
   const data  = TEAM_DATA[cacheKey];
   if (!data) return [];
-  const sizeData = curScope === "conf" ? data.conf : data.overall;
-  const rows     = (sizeData?.[curSize] ?? []);
+  const rows     = curScope === "split" ? (CUSTOM_ROWS?.[curSize] ?? []) : (data.overall?.[curSize] ?? []);
   const minPoss  = parseFloat(document.getElementById("min-poss").value) || 0;
   const q        = document.getElementById("search").value.toLowerCase().trim();
   return [...rows].filter(r =>
