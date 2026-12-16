@@ -4,7 +4,7 @@
  * API. Both pages hand it a fully-formed player row (the same shape used on the
  * Player Stats table) so the card renders identically wherever it is opened.
  *
- *   PlayerCard.open(row, {season, curSeason, hasOnOff})
+ *   PlayerCard.open(row, {season, curSeason, hasOnOff, gameIds})   — gameIds: Set of ESPN ids to limit the Games tab to (Custom scope)
  *   PlayerCard.open(row, {..., inline: containerEl, tab, onTab})   — player page: render
  *     into containerEl instead of a modal, start on `tab`, report tab changes
  *   PlayerCard.close()
@@ -266,7 +266,7 @@
 
   async function loadGames() {
     if (!gamesFor) return;
-    const { playerId, teamId, season, live } = gamesFor;
+    const { playerId, teamId, season, live, gameIds } = gamesFor;
     const request = ++gamesRequest;
     const status = document.getElementById("pc-games-status");
     const table = document.getElementById("pc-games-tbl");
@@ -276,9 +276,9 @@
     if (request !== gamesRequest) return;
     const games = (team?.games ?? [])
       .map((g) => ({ g, line: g.players.find((p) => p.id === Number(playerId) && !p.dnp) }))
-      .filter((x) => x.line)
+      .filter((x) => x.line && (!gameIds || gameIds.has(String(x.g.g))))
       .reverse();                                   // newest first
-    if (!games.length) { status.textContent = "No games yet."; return; }
+    if (!games.length) { status.textContent = gameIds ? "No games in this scope." : "No games yet."; return; }
     status.textContent = "";
     const { shortDate, shootLine } = Games;
     const cols = ["MIN", "PTS", "REB", "AST", "STL", "BLK", "TOV", "FG", "3P", "FT"];
@@ -430,7 +430,8 @@
 
     const cardSeason = season ?? curSeason;
     gamesFor = p.tid != null && cardSeason != null
-      ? { playerId: p.id, teamId: p.tid, season: cardSeason, live: cardSeason === curSeason, name: p.n } : null;
+      ? { playerId: p.id, teamId: p.tid, season: cardSeason, live: cardSeason === curSeason, name: p.n,
+          gameIds: opts.gameIds ?? null } : null;
     document.querySelector('#pc-tabs [data-tab="games"]').hidden = !gamesFor;
     showTab(opts.tab && (opts.tab !== "games" || gamesFor) ? opts.tab : "season");
 
