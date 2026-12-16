@@ -1570,8 +1570,9 @@ from hoglib.lines import write_line_log
 write_line_log(SEASON_DATA_DIR, feeds.load_lines(SEASON))
 # Team Stats splits: every D-I game's box score for the page's in-browser split
 # engine (site/js/split-engine.js), plus the NCAA NET for its quadrant filter.
-from hoglib.splits import write_team_games
-write_team_games(SEASON_DATA_DIR, SEASON, feeds.load_team_box(SEASON), feeds.load_schedule(SEASON))
+from hoglib.splits import write_team_games, write_player_games
+_split_games = write_team_games(SEASON_DATA_DIR, SEASON, feeds.load_team_box(SEASON), feeds.load_schedule(SEASON))
+write_player_games(SEASON_DATA_DIR, _split_games, feeds.load_player_box(SEASON))
 if IS_LIVE:
     from hoglib.net import write_net
     try:

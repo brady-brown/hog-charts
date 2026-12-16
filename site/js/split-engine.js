@@ -21,8 +21,17 @@
        Quad 3: home 76-160,  neutral 101-200, away 136-240
        Quad 4: everything below
 
+   Players: data/{season}/splits/player-games.json rows
+     [game_index, side (0 home / 1 away), athlete_id, ...stats] are joined to the
+   team games that pass the filter, then rated the way build_site.py's
+   build_player_stats_json does it (season-total approximations — the stint,
+   play-by-play and on/off columns can't be rebuilt from box scores, so they
+   come back null).
+
    API
      SplitEngine.index(payload)                → ix
+     SplitEngine.players(ix, playerPayload, teamRows, basePlayers, baseTeams)
+                                               → rows shaped like player-stats-*.json
      SplitEngine.games(ix, filter, netRanks)   → team-game rows that pass the filter
      SplitEngine.table(rows, baseRows)         → rows shaped like team-stats-*.json
      filter = { from, to,            // "YYYY-MM-DD", inclusive; either may be null
@@ -39,7 +48,7 @@ const SplitEngine = (() => {
 
   function index(payload) {
     const k = payload.stats.length, at = Object.fromEntries(payload.stats.map((s, i) => [s, i]));
-    const byTeam = new Map();
+    const byTeam = new Map(), gameTeams = payload.games.map((g) => [g[2], g[3]]);
     const push = (tid, row) => { if (!byTeam.has(tid)) byTeam.set(tid, []); byTeam.get(tid).push(row); };
     payload.games.forEach((g, gi) => {
       const [di, flags, home, away] = g;
@@ -49,7 +58,7 @@ const SplitEngine = (() => {
       push(away, { gi, date, flags, tid: away, opp: home, venue: neutral ? "N" : "A", own: as, vs: hs });
     });
     for (const rows of byTeam.values()) rows.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.gi - b.gi));
-    return { byTeam, at, dates: payload.dates, season: payload.season };
+    return { byTeam, at, gameTeams, dates: payload.dates, season: payload.season };
   }
 
   function quad(oppRank, venue) {
@@ -156,6 +165,78 @@ const SplitEngine = (() => {
     return out.sort((x, y) => (x.rank ?? 1e9) - (y.rank ?? 1e9));
   }
 
-  return { index, games, table, quad };
+  // Team-game rows that passed the filter (games()) → one row per player per team.
+  function players(ix, pp, teamRows, basePlayers, baseTeams) {
+    const P = Object.fromEntries(pp.stats.map((s, i) => [s, i])), k = pp.stats.length, S = ix.at;
+
+    // Team totals (sums of player lines) and opponent context, over the picked games.
+    const team = new Map(), ctx = new Map();
+    const poss = (s) => s[S.fga] + 0.44 * s[S.fta] - s[S.orb] + s[S.tov];
+    for (const r of teamRows) {
+      let c = ctx.get(r.tid);
+      if (!c) ctx.set(r.tid, c = { orb: 0, drb: 0, trb: 0, fga: 0, tpa: 0, poss: 0 });
+      c.orb += r.vs[S.orb]; c.drb += r.vs[S.drb]; c.trb += r.vs[S.trb];
+      c.fga += r.vs[S.fga]; c.tpa += r.vs[S.tpa]; c.poss += poss(r.vs);
+    }
+    const picked = new Set(teamRows.map((r) => `${r.gi}:${r.tid}`));   // team-game sides that passed
+    const acc = new Map();
+    for (const row of pp.rows) {
+      const gi = row[0], side = row[1], id = row[2];
+      const tid = ix.gameTeams[gi][side];
+      if (!picked.has(`${gi}:${tid}`)) continue;
+      let t = team.get(tid);
+      if (!t) team.set(tid, t = { min: 0, fga: 0, fta: 0, tov: 0, fgm: 0, orb: 0, drb: 0, reb: 0 });
+      for (const f of ["min", "fga", "fta", "tov", "fgm", "orb", "drb", "reb"]) t[f] += row[3 + P[f]];
+      const key = `${id}:${tid}`;
+      let a = acc.get(key);
+      if (!a) acc.set(key, a = { id, tid, gp: 0, s: new Array(k).fill(0) });
+      a.gp++;
+      for (let i = 0; i < k; i++) a.s[i] += row[3 + i];
+    }
+
+    const baseP = new Map(basePlayers.map((b) => [b.id, b]));
+    const baseT = new Map(baseTeams.map((b) => [b.team_id, b]));
+    const out = [], gs = [];
+    for (const a of acc.values()) {
+      const s = a.s, g = a.gp, t = team.get(a.tid), c = ctx.get(a.tid) || {};
+      const b = baseP.get(a.id) || {}, bt = baseT.get(a.tid) || {};
+      const m = s[P.min], fga = s[P.fga], fta = s[P.fta], tov = s[P.tov], pts = s[P.pts];
+      const teamFull = t.min / 5;                               // team game-minutes
+      const plays = fga + 0.44 * fta + tov, teamPlays = t.fga + 0.44 * t.fta + t.tov;
+      const rate = (n, avail) => (m > 0 && avail > 0 ? 100 * n * teamFull / (m * avail) : null);
+      const mateFgm = (m / teamFull) * t.fgm - s[P.fgm];
+      const game = pts + 0.4 * s[P.fgm] - 0.7 * fga - 0.4 * (fta - s[P.ftm]) + 0.7 * s[P.orb] + 0.3 * s[P.drb]
+                 + s[P.stl] + 0.7 * s[P.ast] + 0.7 * s[P.blk] - 0.4 * s[P.pf] - tov;
+      const onPoss = t.min > 0 ? teamPlays * m / teamFull : 0;
+      const gs100 = onPoss > 0 ? 100 * game / onPoss : null;
+      if (gs100 != null && m > 0) gs.push([gs100, m]);
+      out.push({
+        id: a.id, n: b.n ?? String(a.id), tid: a.tid, t: bt.team ?? b.t, pos: b.pos, conf: bt.conf ?? b.conf,
+        ht: b.ht, wt: b.wt, exp: b.exp, hw: b.hw, jn: b.jn,
+        gp: g, mpg: r1(m / g), ppg: r1(pts / g), rpg: r1(s[P.reb] / g), apg: r1(s[P.ast] / g),
+        spg: r1(s[P.stl] / g), bpg: r1(s[P.blk] / g), tpg: r1(tov / g),
+        fg: r3(div(s[P.fgm], fga)), fg3: r3(div(s[P.tpm], s[P.tpa])), ft: r3(div(s[P.ftm], fta)),
+        fg3m: r1(s[P.tpm] / g), fg3a: r1(s[P.tpa] / g), fg2m: r1((s[P.fgm] - s[P.tpm]) / g), fg2a: r1((fga - s[P.tpa]) / g),
+        fgmpg: r1(s[P.fgm] / g), fgapg: r1(fga / g), ftmpg: r1(s[P.ftm] / g), ftapg: r1(fta / g),
+        efg: r3(div(s[P.fgm] + 0.5 * s[P.tpm], fga)), ts: r3(div(pts, 2 * (fga + 0.44 * fta))),
+        par3: r3(div(s[P.tpa], fga)), ftr: r3(div(fta, fga)),
+        usg: r1(m > 0 && teamPlays > 0 ? 100 * plays * teamFull / (m * teamPlays) : null),
+        astp: r1(m > 0 && mateFgm > 0 ? 100 * s[P.ast] / mateFgm : null),
+        tovp: r1(plays > 0 ? 100 * tov / plays : null),
+        orbp: r1(rate(s[P.orb], t.orb + c.drb)), drbp: r1(rate(s[P.drb], t.drb + c.orb)),
+        trbp: r1(rate(s[P.reb], t.reb + c.trb)), stlp: r1(rate(s[P.stl], c.poss)),
+        blkp: r1(rate(s[P.blk], c.fga - c.tpa)),
+        _gs100: gs100,
+        astdp: null, advsrc: "season", on_off: null, resp: null, rimr: null, midr: null, thr3r: null,
+      });
+    }
+    // BPM proxy: Game Score per 100 team possessions, centered on the minutes-weighted average.
+    const wsum = gs.reduce((x, [, w]) => x + w, 0);
+    const avg = wsum ? gs.reduce((x, [v, w]) => x + v * w, 0) / wsum : 0;
+    for (const r of out) { r.bpm = r._gs100 == null ? null : r1(r._gs100 - avg); delete r._gs100; }
+    return out;
+  }
+
+  return { index, games, table, quad, players };
 })();
 if (typeof module !== "undefined") module.exports = SplitEngine;

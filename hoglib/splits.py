@@ -13,6 +13,13 @@ Layout (keep in step with split-engine.js):
 flags: 1 = neutral site, 2 = conference game, 4 = postseason (conference tourney
 or NCAA/NIT etc.). "home"/"away" are ESPN's labels; at a neutral site they only
 name the sides.
+
+site/data/{season}/splits/player-games.json — every player line in those games
+(the Player Stats custom scope):
+    {"stats": ["min", "pts", ...],
+     "rows": [[game_index, side, athlete_id, *stats], ...]}
+game_index points into team-games.json's "games"; side 0 = that game's home team,
+1 = away. Rows under 1 minute are dropped, as in build_player_stats.py.
 """
 
 import json
@@ -30,6 +37,15 @@ STATS = [("pts", "team_score"), ("fgm", "field_goals_made"), ("fga", "field_goal
          ("ast", "assists"), ("stl", "steals"), ("blk", "blocks"), ("tov", "turnovers")]
 
 NEUTRAL, CONFERENCE, POSTSEASON = 1, 2, 4
+
+# Player box columns, in payload order.
+PLAYER_STATS = [("min", "minutes"), ("pts", "points"), ("fgm", "field_goals_made"),
+                ("fga", "field_goals_attempted"), ("tpm", "three_point_field_goals_made"),
+                ("tpa", "three_point_field_goals_attempted"), ("ftm", "free_throws_made"),
+                ("fta", "free_throws_attempted"), ("orb", "offensive_rebounds"),
+                ("drb", "defensive_rebounds"), ("reb", "rebounds"), ("ast", "assists"),
+                ("stl", "steals"), ("blk", "blocks"), ("tov", "turnovers"), ("pf", "fouls")]
+MIN_MINUTES = 1.0
 
 
 def write_team_games(season_dir, season, team_box, schedule):
@@ -60,13 +76,14 @@ def write_team_games(season_dir, season, team_box, schedule):
     dates = sorted(pd.to_datetime(home["game_date"]).dt.strftime("%Y-%m-%d").unique())
     date_index = {d: i for i, d in enumerate(dates)}
 
-    games = []
+    games, order = [], []
     for gid in sorted(both, key=lambda g: (str(home.at[g, "game_date"]), g)):
         h, a = home.loc[gid], away.loc[gid]
         flags = ((NEUTRAL if gid in neutral else 0)
                  | (CONFERENCE if gid in scopes.conf_competition else 0)
                  | (POSTSEASON if gid in scopes.post else 0))
         day = pd.Timestamp(h["game_date"]).strftime("%Y-%m-%d")
+        order.append((int(gid), int(h["team_id"]), int(a["team_id"])))
         games.append([date_index[day], flags, int(h["team_id"]), int(a["team_id"]),
                       *[int(h[col]) for _, col in STATS], *[int(a[col]) for _, col in STATS]])
 
@@ -75,4 +92,36 @@ def write_team_games(season_dir, season, team_box, schedule):
     with open(os.path.join(season_dir, "splits", "team-games.json"), "w") as handle:
         handle.write(json.dumps(out, separators=(",", ":")))
     print(f"  splits/team-games.json  — {len(games):,} games, {dates[0] if dates else '-'} → {dates[-1] if dates else '-'}")
+    out["order"] = order          # (game_id, home_id, away_id) per game, for write_player_games
+    return out
+
+
+def write_player_games(season_dir, team_games, player_box):
+    """Player lines for the games in team-games.json (pass write_team_games' result)."""
+    if not team_games:
+        return None
+    index = {gid: (i, home, away) for i, (gid, home, away) in enumerate(team_games["order"])}
+    box = player_box.copy()
+    box["game_id"] = pd.to_numeric(box["game_id"], errors="coerce")
+    box["team_id"] = pd.to_numeric(box["team_id"], errors="coerce")
+    box["athlete_id"] = pd.to_numeric(box["athlete_id"], errors="coerce")
+    box = box.dropna(subset=["game_id", "team_id", "athlete_id"])
+    box = box[box["game_id"].astype(int).isin(index)]
+    for _, col in PLAYER_STATS:
+        box[col] = pd.to_numeric(box[col], errors="coerce").fillna(0)
+    box = box[box["minutes"] >= MIN_MINUTES].drop_duplicates(["game_id", "athlete_id"])
+
+    rows = []
+    for rec in box.itertuples(index=False):
+        gi, home, away = index[int(rec.game_id)]
+        tid = int(rec.team_id)
+        if tid not in (home, away):
+            continue
+        rows.append([gi, 0 if tid == home else 1, int(rec.athlete_id),
+                     *[int(round(getattr(rec, col))) for _, col in PLAYER_STATS]])
+    rows.sort(key=lambda r: (r[0], r[1]))
+    out = {"stats": [k for k, _ in PLAYER_STATS], "rows": rows}
+    with open(os.path.join(season_dir, "splits", "player-games.json"), "w") as handle:
+        handle.write(json.dumps(out, separators=(",", ":")))
+    print(f"  splits/player-games.json  — {len(rows):,} player lines")
     return out
