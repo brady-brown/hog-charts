@@ -134,9 +134,6 @@
     possessions. Current season only.
   </p>
 
-  <div class="ctl-row"><div class="ctl-group"><span class="ctl-label">Games</span>
-    <div class="seg" id="scope-tabs"></div></div></div>
-
   <div class="filters">
     <div class="form-group narrow embed-hide">
       <label for="season-sel">Season</label>
@@ -147,6 +144,12 @@
       <select id="team-sel" disabled><option>Loading…</option></select>
     </div>
   </div>
+
+  <div class="ctl-row"><div class="ctl-group"><span class="ctl-label">Scope</span>
+    <div class="seg" id="scope-tabs"></div></div></div>
+
+  <!-- Custom scope: any slice of games (js/custom-scope.js + js/split-engine.js) -->
+  <div id="split-panel" hidden></div>
 
   <div class="picker">
     <div class="picker-head">
@@ -203,14 +206,15 @@
 <script src="js/common.js"></script>
 <script src="js/zone-chart.js"></script>
 <script src="js/lineup-engine.js"></script>
+<script src="js/split-engine.js"></script>
+<script src="js/custom-scope.js"></script>
 <script>
-// Label and order match the scope toggle on Team Stats / Player Stats.
+// Same Scope switch as Team Stats / Player Stats: All games, or Custom (the
+// shared panel in js/custom-scope.js picks the games; the engine keeps only
+// stints from them).
 const SCOPES = [
-  ["all",     "All games"],
-  ["reg",     "Regular"],
-  ["post",    "Postseason"],
-  ["conf",    "Conference"],
-  ["nonconf", "Non-Conf"],
+  ["all",   "All games"],
+  ["split", "Custom"],
 ];
 
 let SEASON    = null;
@@ -219,6 +223,35 @@ let PAYLOAD   = null;   // current team's payload
 let ENGINE    = null;   // LineupEngine.index(PAYLOAD)
 let BASELINES = null;   // NCAA per-zone FG% for the chart colours
 let curScope  = "all";
+let CS = null, CS_TEAMS = null;   // custom-scope panel + team-stats-all rows (NET fallback)
+let GAME_FILTER = null;          // LineupEngine.gameFilter for the current team + custom slice
+// What the engine gets for "scope": a scope name, or the custom game filter.
+const scopeArg = () => (curScope === "split" ? GAME_FILTER : curScope);
+function refreshGameFilter() {
+  if (curScope !== "split" || !ENGINE || !CS?.ix) { GAME_FILTER = null; return; }
+  const tid = PAYLOAD.team_id;
+  const ids = CS.games().filter(r => r.tid === tid).map(r => CS.ix.ids[r.gi]);
+  GAME_FILTER = LineupEngine.gameFilter(ENGINE, ids);
+  CS.setNote(`${CS.quadNote()}D-I opponents only.`);
+}
+async function loadCustom() {
+  if (!CS_TEAMS) CS_TEAMS = (await loadJSON(`data/${SEASON}/team-stats-all.json`).catch(() => null))?.team_stats || [];
+  return (await CS.load(SEASON, SEASON, CS_TEAMS)) && !!CS.ix.ids && !!PAYLOAD?.games;
+}
+function markScope() {
+  [...document.getElementById("scope-tabs").children].forEach((b, i) => b.classList.toggle("active", SCOPES[i][0] === curScope));
+  CS.show(curScope === "split");
+  CS.writeUrl(curScope === "split");
+}
+async function setScope(key) {
+  if (key === curScope) return;
+  if (key === "split" && !(await loadCustom())) {
+    alert("Custom scope isn't available for this season yet.");
+    return;
+  }
+  curScope = key;
+  markScope(); refreshGameFilter(); renderPicker(); render();
+}
 let curSide   = "own";
 let onFloor   = [];     // roster indices
 let offFloor  = [];
@@ -240,15 +273,12 @@ async function init() {
     const b = document.createElement("button");
     b.textContent = label;
     b.className = key === curScope ? "active" : "";
-    b.onclick = () => {
-      if (key === curScope) return;
-      curScope = key;
-      [...tabs.children].forEach(x => x.classList.remove("active"));
-      b.classList.add("active");
-      renderPicker(); render();
-    };
+    b.onclick = () => setScope(key);
     tabs.appendChild(b);
   });
+  CS = CustomScope.create(document.getElementById("split-panel"), {
+    onChange: () => { if (curScope !== "split") return; CS.writeUrl(true); refreshGameFilter(); renderPicker(); render(); } });
+  const wantCustom = CS.readUrl();
 
   document.getElementById("team-sel").addEventListener("change", e => {
     clearPicks(); loadTeam(e.target.value);
@@ -280,6 +310,7 @@ async function init() {
   tSel.disabled = false;
 
   await loadTeam(defaultTeam);
+  if (wantCustom) await setScope("split");
 }
 
 async function loadTeam(teamName) {
@@ -295,6 +326,8 @@ async function loadTeam(teamName) {
     return;
   }
   ENGINE = LineupEngine.index(PAYLOAD);
+  if (curScope === "split" && !PAYLOAD.games) { curScope = "all"; markScope(); }
+  refreshGameFilter();
   renderPicker(); render();
 }
 
@@ -332,7 +365,7 @@ function chip(i, where, mins) {
 
 function renderPicker() {
   if (!PAYLOAD) return;
-  const mins = LineupEngine.minutes(ENGINE, curScope);
+  const mins = LineupEngine.minutes(ENGINE, scopeArg());
   // Players with no minutes in this scope can't contribute to any filter in it.
   const order = mins.map((m, i) => [m, i]).filter(([m]) => m > 0)
     .sort((a, b) => b[0] - a[0]).map(([, i]) => i);
@@ -412,7 +445,7 @@ function render() {
     return;
   }
 
-  const result = LineupEngine.filter(ENGINE, onFloor, offFloor, curScope);
+  const result = LineupEngine.filter(ENGINE, onFloor, offFloor, scopeArg());
   const r = result.ratings;
   const who = conditionText();
 

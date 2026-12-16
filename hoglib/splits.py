@@ -9,7 +9,8 @@ the same games the opponent-adjusted ratings use.
 Layout (keep in step with split-engine.js):
     {"season": 2027, "dates": ["2026-11-03", ...],
      "stats": ["pts", "fgm", ...],            # per side, in this order
-     "games": [[date_index, flags, home_id, away_id, *home_stats, *away_stats], ...]}
+     "games": [[date_index, flags, home_id, away_id, *home_stats, *away_stats], ...],
+     "ids":   ["401...", ...]}                # ESPN game id per game (Lineup Builder joins on it)
 flags: 1 = neutral site, 2 = conference game, 4 = postseason (conference tourney
 or NCAA/NIT etc.). "home"/"away" are ESPN's labels; at a neutral site they only
 name the sides.
@@ -87,7 +88,8 @@ def write_team_games(season_dir, season, team_box, schedule):
         games.append([date_index[day], flags, int(h["team_id"]), int(a["team_id"]),
                       *[int(h[col]) for _, col in STATS], *[int(a[col]) for _, col in STATS]])
 
-    out = {"season": season, "dates": dates, "stats": [k for k, _ in STATS], "games": games}
+    out = {"season": season, "dates": dates, "stats": [k for k, _ in STATS], "games": games,
+           "ids": [str(gid) for gid, _, _ in order]}
     os.makedirs(os.path.join(season_dir, "splits"), exist_ok=True)
     with open(os.path.join(season_dir, "splits", "team-games.json"), "w") as handle:
         handle.write(json.dumps(out, separators=(",", ":")))
