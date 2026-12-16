@@ -1568,6 +1568,16 @@ write_schedule(feeds.load_schedule(SEASON), SEASON_DATA_DIR)
 # Model vs. market log (cumulative; reads predictor.json + upcoming.json above).
 from hoglib.lines import write_line_log
 write_line_log(SEASON_DATA_DIR, feeds.load_lines(SEASON))
+# Team Stats splits: every D-I game's box score for the page's in-browser split
+# engine (site/js/split-engine.js), plus the NCAA NET for its quadrant filter.
+from hoglib.splits import write_team_games
+write_team_games(SEASON_DATA_DIR, SEASON, feeds.load_team_box(SEASON), feeds.load_schedule(SEASON))
+if IS_LIVE:
+    from hoglib.net import write_net
+    try:
+        write_net(SEASON_DATA_DIR, SEASON)
+    except ValueError as err:          # a renamed school or reshaped table: keep yesterday's file
+        print(f"  net.json  — {err}")
 # Home page daily cards (reads the game files, lines and team stats above).
 from hoglib.home import write_home
 write_home(SEASON_DATA_DIR, feeds.load_lines(SEASON))

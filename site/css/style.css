@@ -308,7 +308,7 @@ h2 { font-size: 1.6rem; }
   font-size: 0.82rem; font-weight: 600; color: var(--muted);
   text-transform: uppercase; letter-spacing: .04em;
 }
-select, input[type="text"], input[type="number"] {
+select, input[type="text"], input[type="number"], input[type="date"] {
   background: var(--card2);
   border: 1px solid var(--line);
   color: var(--ink);
@@ -515,7 +515,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 28px 0; }
   .page-sub { font-size: 0.9rem; margin-bottom: 16px; }
 
   /* Prevent iOS Safari from auto-zooming when a control gains focus. */
-  select, input[type="text"], input[type="number"] { font-size: 16px; }
+  select, input[type="text"], input[type="number"], input[type="date"] { font-size: 16px; }
 
   /* Data tables: keep them readable and smooth-scrolling within their wrapper. */
   .tbl-wrap { -webkit-overflow-scrolling: touch; }
@@ -570,7 +570,11 @@ hr { border: none; border-top: 1px solid var(--line); margin: 28px 0; }
    scope, page mode), and .ctl-group puts a small label to its left so each
    switch says what it controls. */
 .ctl-row { display:flex; align-items:center; gap:10px 18px; flex-wrap:wrap; margin-bottom:12px; }
-.ctl-group { display:flex; align-items:center; gap:8px; }
+.ctl-group { display:flex; align-items:center; gap:8px; min-width:0; max-width:100%; }
+/* A switch wider than the screen scrolls sideways instead of running off it. */
+.ctl-group > .seg { overflow-x:auto; scrollbar-width:none; max-width:100%; }
+.ctl-group > .seg::-webkit-scrollbar { display:none; }
+.ctl-group > .seg > button, .ctl-group > .seg > a { flex:none; }
 .ctl-label { font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
 .seg { display:inline-flex; border:1px solid var(--line); border-radius:9px; overflow:hidden; background:var(--card); }
 .seg > button, .seg > a { background:none; border:none; border-right:1px solid var(--line); color:var(--muted);
