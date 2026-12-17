@@ -63,12 +63,15 @@
       .rs-strip div:nth-child(n+5) { border-bottom:none; } .rs-strip div:nth-child(4n) { border-right:none; }
       .rs-grid { grid-template-columns:minmax(0,1fr); } }
     @media (max-width:700px) { .rs-grid .tp-card { padding:16px 12px; } .rs-grid .gm-tbl td:nth-child(2), .rs-grid .gm-tbl th { white-space:normal; } }
+    @media (max-width:700px) { #tp-runs .gm-tbl td:last-child { white-space:normal; min-width:76px; } #tp-runs .gm-tbl td, #tp-runs .gm-tbl th { padding-left:4px; padding-right:4px; } }
     .rs-top { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px; }
     .rs-top .tp-hdr { margin:0; }
     .rs-top b { font-size:1.1rem; font-weight:800; font-variant-numeric:tabular-nums; }
     .gm-tbl tr.gm-ahead td[colspan] { text-align:left; }
     .rs-sub td { padding-top:14px; border-top:none; text-align:left; font-size:.68rem; font-weight:700;
       text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+    .rn-strip { grid-template-columns:repeat(6,1fr); margin-bottom:20px; }
+    @media (max-width:820px) { .rn-strip { grid-template-columns:repeat(3,1fr); } .rn-strip div:nth-child(3) { border-right:none; } .rn-strip div:nth-child(-n+3) { border-bottom:1px solid var(--line); } }
     .rs-rank { color:var(--muted); font-size:.74rem; }
     .tp-frame { width:100%; border:none; display:block; min-height:400px; }
     #tp-density .js-plotly-plot { border-radius:10px; overflow:hidden; }
@@ -100,6 +103,7 @@
   <div class="tp-tabs" id="tp-tabs">
     <button data-tab="overview" class="active">Overview</button>
     <button data-tab="resume">Résumé</button>
+    <button data-tab="runs">Runs</button>
     <button data-tab="games">Games</button>
     <button data-tab="roster">Roster</button>
     <button data-tab="lineups">Lineups</button>
@@ -123,6 +127,11 @@
   <section class="tp-panel" id="tp-resume" hidden>
     <div class="tp-status" id="tp-resume-status"></div>
     <div id="tp-resume-body"></div>
+  </section>
+
+  <section class="tp-panel" id="tp-runs" hidden>
+    <div class="tp-status" id="tp-runs-status"></div>
+    <div id="tp-runs-body"></div>
   </section>
 
   <section class="tp-panel" id="tp-games" hidden>
@@ -155,6 +164,7 @@
 <script src="js/games.js"></script>
 <script src="js/split-engine.js"></script>
 <script src="js/resume.js"></script>
+<script src="js/runs.js"></script>
 <script src="js/player-card.js"></script>
 <script>
 // Team page: one place for everything about a team. State lives in the URL
@@ -179,7 +189,7 @@ function showTab(tab) {
   document.querySelectorAll("#tp-tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
   document.querySelectorAll(".tp-panel").forEach(p => p.hidden = p.id !== `tp-${tab}`);
   syncUrl();
-  if (!loaded[tab]) { loaded[tab] = true; ({ overview: loadOverview, resume: loadResume, games: loadGames, roster: loadRoster,
+  if (!loaded[tab]) { loaded[tab] = true; ({ overview: loadOverview, resume: loadResume, runs: loadRuns, games: loadGames, roster: loadRoster,
                                              lineups: loadLineups, scout: loadScout })[tab](); }
   const density = document.getElementById("tp-density");
   if (tab === "overview" && window.Plotly && density?.data) Plotly.Plots.resize(density);
@@ -334,6 +344,58 @@ async function loadResume() {
     <div class="rs-grid">${[1, 2, 3, 4].map(quadCard).join("")}</div>
     <div class="tp-caption">Net change: this site's Net rating after the game minus the rating going in. D-I opponents only, through Selection Sunday.
       Quadrants use ${through ? `NCAA NET through ${through}` : "this site's ranks (no NET for this season)"}.</div>`;
+  body.onclick = e => {
+    if (e.target.closest("a")) return;
+    const gameId = e.target.closest("tr.gm-row")?.dataset.game;
+    if (gameId) goTo(gameHref(Number(gameId), season));
+  };
+}
+
+// ── Runs ──────────────────────────────────────────────────────────────────
+// 10-0 runs and scoring droughts from play-by-play (js/runs.js).
+async function loadRuns() {
+  const status = document.getElementById("tp-runs-status"), body = document.getElementById("tp-runs-body");
+  status.textContent = "Loading…"; body.innerHTML = "";
+  const season = SEASON, teamId = TEAM_ID;
+  const [stats, payload, log] = await Promise.all([
+    loadJSON(`data/${season}/team-stats-all.json`),
+    loadJSON(`data/${season}/splits/team-games.json`).catch(() => null),
+    loadJSON(`data/${season}/splits/runs.json`).catch(() => null)]);
+  if (season !== SEASON || teamId !== TEAM_ID) return;          // the picker moved on
+  const ix = payload?.games?.length ? SplitEngine.index(payload) : null;
+  const me = ix && Runs.build(SplitEngine.games(ix), ix, log).get(teamId);
+  if (!me) { status.textContent = "No games yet."; return; }
+  status.textContent = "";
+
+  const names = new Map((stats?.team_stats ?? []).map(r => [r.team_id, r.short ?? r.team]));
+  const mean = f => me.games.reduce((s, g) => s + f(g), 0) / me.n;
+  // "1H 8:12–5:40", or "1H 1:23 – 2H 13:16" across halves.
+  const span = (from, to) => {
+    const a = Runs.clock(from), b = Runs.clock(to), [half, time] = b.split(" ");
+    return a.startsWith(half + " ") ? `${a}–${time}` : `${a} – ${b}`;
+  };
+  const card = (title, games, value, when) => `<div class="tp-card"><div class="tp-hdr">${title}</div>
+    <div class="gm-wrap"><table class="gm-tbl"><tr><th>Date</th><th>Opp</th><th>Result</th><th></th><th>When</th></tr>${games.map(g => `
+      <tr class="gm-row" data-game="${ix.ids?.[g.gi] ?? ""}"><td>${Games.shortDate(g.date)}</td>
+        <td>${g.venue === "A" ? "@" : "vs"} ${teamLink(g.opp, names.get(g.opp) ?? "", season)}</td>
+        <td><span class="${g.won ? "gm-win" : "gm-loss"}">${g.won ? "W" : "L"}</span> ${g.pts}–${g.oppPts}</td>
+        <td><b>${value(g)}</b></td><td class="rs-rank">${when(g)}</td></tr>`).join("")}</table></div></div>`;
+  const top = f => [...me.games].sort((a, b) => f(b) - f(a)).slice(0, 5);
+  body.innerHTML = `
+    <div class="tp-strip rn-strip">${[
+      [(me.made / me.n).toFixed(2), "10-0 runs / game"], [(me.allowed / me.n).toFixed(2), "Allowed / game"],
+      [`${Math.max(...me.games.map(g => g.mine.best))}–0`, "Longest run"],
+      [Runs.minutes(mean(g => g.mine.drought)), "Avg longest drought"], [Runs.minutes(mean(g => g.theirs.drought)), "Opp avg drought"],
+      [Runs.minutes(Math.max(...me.games.map(g => g.mine.drought))), "Longest drought"],
+    ].map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join("")}</div>
+    <div class="rs-grid">
+      ${card("Biggest runs", top(g => g.mine.best), g => `${g.mine.best}–0`, g => span(g.mine.from, g.mine.to))}
+      ${card("Biggest runs allowed", top(g => g.theirs.best), g => `${g.theirs.best}–0`, g => span(g.theirs.from, g.theirs.to))}
+      ${card("Longest droughts", top(g => g.mine.drought), g => Runs.minutes(g.mine.drought), g => span(g.mine.droughtFrom, g.mine.droughtFrom + g.mine.drought))}
+      ${card("Longest opponent droughts", top(g => g.theirs.drought), g => Runs.minutes(g.theirs.drought), g => span(g.theirs.droughtFrom, g.theirs.droughtFrom + g.theirs.drought))}
+    </div>
+    <div class="tp-caption">A run is points in a row without the opponent scoring. A drought is game clock without a point.
+      D-I opponents only; ${me.n} games with complete play-by-play.</div>`;
   body.onclick = e => {
     if (e.target.closest("a")) return;
     const gameId = e.target.closest("tr.gm-row")?.dataset.game;

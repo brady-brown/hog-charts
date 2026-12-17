@@ -208,6 +208,7 @@
       <button id="grp-box"      onclick="setGroup('box')">Box Score</button>
       <button id="grp-advanced" onclick="setGroup('advanced')">Advanced</button>
       <button id="grp-resume"   onclick="setGroup('resume')">Résumé</button>
+      <button id="grp-runs"     onclick="setGroup('runs')">Runs</button>
       </div>
     </div>
     <div class="ctl-group"><span class="ctl-label">Scope</span>
@@ -311,6 +312,7 @@
 <script src="js/percentile.js"></script>
 <script src="js/split-engine.js"></script>
 <script src="js/resume.js"></script>
+<script src="js/runs.js"></script>
 <script src="js/custom-scope.js"></script>
 <script src="js/court.js"></script>
 <script src="js/zone-chart.js"></script>
@@ -370,6 +372,16 @@ const COL_GROUPS = {
     { key:"rec_h", label:"Home",    dir:"desc", rec:true, sep:true, tip:"Home record." },
     { key:"rec_a", label:"Away",    dir:"desc", rec:true, tip:"Away record." },
     { key:"rec_n", label:"Neutral", dir:"desc", rec:true, tip:"Neutral-site record." },
+  ],
+  // Filled by attachRuns() from play-by-play (js/runs.js). `clock` columns are seconds, shown m:ss.
+  runs: [
+    { key:"run_for",  label:"Runs",      dir:"desc", dec:2, grp:"runs", tip:"10-0 runs per game: 10 or more points in a row without the opponent scoring." },
+    { key:"run_opp",  label:"Allowed",   dir:"asc",  dec:2, grp:"runs", tip:"10-0 runs allowed per game. Lower is better." },
+    { key:"run_net",  label:"Net",       dir:"desc", dec:2, signed:true, grp:"runs", tip:"10-0 runs per game minus runs allowed per game." },
+    { key:"run_best", label:"Longest",   dir:"desc", dec:0, grp:"runs", tip:"Most points in a row without the opponent scoring, in one game." },
+    { key:"dr_avg",   label:"Avg",       dir:"asc",  clock:true, grp:"dr", sep:true, tip:"Average of the team's longest scoring drought in each game (game clock). Lower is better." },
+    { key:"dr_max",   label:"Longest",   dir:"asc",  clock:true, grp:"dr", tip:"Longest scoring drought of the season (game clock). Lower is better." },
+    { key:"dr_opp",   label:"Opp Avg",   dir:"desc", clock:true, grp:"dr", tip:"Average of the opponent's longest scoring drought in each game. Higher is better." },
   ],
 };
 
@@ -486,10 +498,33 @@ async function attachResume(rows) {
   delete PCT_SORTED[curScope];
 }
 
+// ── Runs columns (js/runs.js), computed when the group is open ──────────────
+let RUN_LOG = {};          // season → splits/runs.json
+async function attachRuns(rows) {
+  if (!(await CS.load(SEASON, CUR_SEASON, await loadScope("all")))) return;
+  const season = SEASON;
+  if (!(season in RUN_LOG)) RUN_LOG[season] = await loadJSON(`data/${season}/splits/runs.json`).catch(() => null);
+  if (season !== SEASON) return;
+  const runs = Runs.build(curScope === "split" ? CS.games() : SplitEngine.games(CS.ix), CS.ix, RUN_LOG[season]);
+  const mean = (list, f) => list.reduce((s, g) => s + f(g), 0) / list.length;
+  for (const r of rows) {
+    const t = runs.get(r.team_id);
+    r.run_for  = t ? t.made / t.n : null;
+    r.run_opp  = t ? t.allowed / t.n : null;
+    r.run_net  = t ? (t.made - t.allowed) / t.n : null;
+    r.run_best = t ? Math.max(...t.games.map(g => g.mine.best)) : null;
+    r.dr_avg   = t ? mean(t.games, g => g.mine.drought) : null;
+    r.dr_max   = t ? Math.max(...t.games.map(g => g.mine.drought)) : null;
+    r.dr_opp   = t ? mean(t.games, g => g.theirs.drought) : null;
+  }
+  delete PCT_SORTED[curScope];
+}
+const ATTACH = { resume: attachResume, runs: attachRuns };   // stat groups computed on demand
+
 async function reload() {
   document.getElementById("count-label").textContent = "Loading…";
   allRows = await loadScope(curScope);
-  if (colGroup === "resume" && allRows.length) await attachResume(allRows);
+  if (ATTACH[colGroup] && allRows.length) await ATTACH[colGroup](allRows);
   // Same rule as hoglib.season.scaled_min_games, so early-season tables aren't blank.
   const mostGames = allRows.reduce((most, r) => Math.max(most, r.games || 0), 0);
   const gameCounts = allRows.map(r => r.games || 0).sort((a, b) => a - b);
@@ -618,9 +653,9 @@ function showScope(scope) {
 }
 
 async function setGroup(g) {
-  if (g === "resume") await attachResume(allRows);
+  if (ATTACH[g]) await ATTACH[g](allRows);
   colGroup = g;
-  ["ratings","box","advanced","resume"].forEach(x =>
+  ["ratings","box","advanced","resume","runs"].forEach(x =>
     document.getElementById("grp-"+x).classList.toggle("active", x===g));
   // Keep sort if the column is still visible; else default to the group's first col.
   if (!activeCols().some(c=>c.key===sortCol) && !IDENTITY.includes(sortCol)) {
@@ -631,7 +666,8 @@ async function setGroup(g) {
   buildFooter();
 }
 
-const GRP_LABEL = { adj: "Schedule Adjusted", raw: "No Adjustment", off: "Offense", def: "Defense" };
+const GRP_LABEL = { adj: "Schedule Adjusted", raw: "No Adjustment", off: "Offense", def: "Defense",
+                    runs: "10-0 Runs", dr: "Scoring Droughts" };
 
 function buildHead() {
   const head = document.getElementById("ts-head");
@@ -793,12 +829,13 @@ function fmtCol(r, c) {
   const v = r[c.key];
   if (v == null) return "—";
   if (c.rec)    return r[c.key + "_txt"];
+  if (c.clock)  return Runs.minutes(Math.round(v));
   if (c.pct)    return (v*100).toFixed(c.dec ?? 1);
   if (c.signed) return (v>=0?"+":"−") + Math.abs(v).toFixed(c.dec ?? 1);
   return v.toFixed(c.dec ?? 1);
 }
 function cellClass(r, c) {
-  if (c.key === "net_eff" || c.key === "net_ppp" || c.key === "sos") {
+  if (c.key === "net_eff" || c.key === "net_ppp" || c.key === "sos" || c.key === "run_net") {
     const v = r[c.key]; return v>0?"good":v<0?"bad":"";
   }
   return "";
@@ -867,6 +904,12 @@ function render() {
 
 function buildFooter() {
   if (!META) return;
+  if (colGroup === "runs") {
+    document.getElementById("footer-cap").textContent =
+      `Built ${META.built_at?.slice(0,10)} · ${META.season} season · ${allRows.length} teams. `
+      + `From play-by-play, D-I opponents only. Games with incomplete play-by-play are left out.`;
+    return;
+  }
   if (colGroup === "resume") {
     document.getElementById("footer-cap").textContent =
       `Built ${META.built_at?.slice(0,10)} · ${META.season} season · ${allRows.length} teams. `
