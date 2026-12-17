@@ -255,8 +255,8 @@ const T2 = "var(--t2)";
 const INK = "var(--ink)";
 
 function heroHTML(t1, t2, r, s1, s2, sub1, sub2) {
-  const w1 = Math.max(6, Math.round(r.prob * 100));
-  const w2 = 100 - w1;
+  // The label is the real percentage; only the drawn width keeps a minimum so it fits.
+  const pct1 = Math.round(r.prob * 100), w1 = Math.min(94, Math.max(6, pct1));
   const fav = r.spread >= 0 ? t1.team : t2.team;
   const favC = r.spread >= 0 ? T1 : T2;
   return `
@@ -281,8 +281,8 @@ function heroHTML(t1, t2, r, s1, s2, sub1, sub2) {
       </div>
     </div>
     <div class="hc-bar">
-      <div class="hc-bar-l" style="width:${w1}%;background:${T1}">${w1}%</div>
-      <div class="hc-bar-r" style="width:${w2}%;background:${T2}">${w2}%</div>
+      <div class="hc-bar-l" style="width:${w1}%;background:${T1}">${pct1}%</div>
+      <div class="hc-bar-r" style="width:${100 - w1}%;background:${T2}">${100 - pct1}%</div>
     </div>
     <div class="hc-bar-labels">
       <span>${t1.team} win probability</span>
