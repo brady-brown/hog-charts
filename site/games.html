@@ -646,7 +646,8 @@ function upcomingScoreHTML(gm, p) {
 
 function predictionHTML(gm, p, colors) {
   if (!p) return "";
-  const w1 = Math.max(6, Math.round(p.prob * 100)), w2 = 100 - w1;
+  // The label is the real percentage; only the drawn width keeps a minimum so it fits.
+  const pct1 = Math.round(p.prob * 100), w1 = Math.min(94, Math.max(6, pct1));
   const favShort = escHtml(team(p.fav).short);
   const chip = (n, l) => `<div class="gv-chip"><div class="n">${n}</div><div class="l">${l}</div></div>`;
   const chips = [
@@ -661,8 +662,8 @@ function predictionHTML(gm, p, colors) {
   }
   const venue = p.venue === "neutral" ? "neutral" : "home2";
   return `<div class="gv-pred">
-    <div class="gv-bar"><div style="width:${w1}%;background:${colors[0]}">${w1}%</div>
-      <div style="width:${w2}%;background:${colors[1]}">${w2}%</div></div>
+    <div class="gv-bar"><div style="width:${w1}%;background:${colors[0]}">${pct1}%</div>
+      <div style="width:${100 - w1}%;background:${colors[1]}">${100 - pct1}%</div></div>
     <div class="gv-verdict"><b>${favShort}</b> by <b>${Math.abs(p.spread).toFixed(1)}</b>
       &nbsp;·&nbsp; ${Math.round(p.favProb * 100)}% to win</div>
     <div class="gv-chips">${chips.join("")}</div>
