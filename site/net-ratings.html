@@ -207,6 +207,7 @@
       <button class="active" id="grp-ratings"  onclick="setGroup('ratings')">Ratings</button>
       <button id="grp-box"      onclick="setGroup('box')">Box Score</button>
       <button id="grp-advanced" onclick="setGroup('advanced')">Advanced</button>
+      <button id="grp-resume"   onclick="setGroup('resume')">Résumé</button>
       </div>
     </div>
     <div class="ctl-group"><span class="ctl-label">Scope</span>
@@ -309,6 +310,7 @@
 <script src="js/common.js"></script>
 <script src="js/percentile.js"></script>
 <script src="js/split-engine.js"></script>
+<script src="js/resume.js"></script>
 <script src="js/custom-scope.js"></script>
 <script src="js/court.js"></script>
 <script src="js/zone-chart.js"></script>
@@ -357,6 +359,19 @@ const COL_GROUPS = {
     { key:"opp_tovp", label:"D TOV%", dir:"desc", dec:1, grp:"def", tip:"Opponent turnover rate forced per 100 possessions. Higher is better." },
     { key:"drbp",     label:"DRB%",   dir:"desc", dec:1, grp:"def", tip:"Defensive rebound rate: DRB / (DRB + opponent ORB)." },
   ],
+  // Filled by attachResume() from the season's games (js/resume.js). `rec` columns
+  // show a W–L record and sort on wins, then fewest losses.
+  resume: [
+    { key:"net_rank", label:"NET",  dir:"asc",  dec:0, liveOnly:true, tip:"NCAA NET ranking." },
+    { key:"wab",      label:"WAB",  dir:"desc", signed:true, dec:1, tip:"Wins above bubble: wins compared with what a bubble team would be expected to have against the same schedule." },
+    { key:"q1",    label:"Q1",   dir:"desc", rec:true, sep:true, tip:"Quad 1 record: home vs. 1–30, neutral vs. 1–50, away vs. 1–75." },
+    { key:"q2",    label:"Q2",   dir:"desc", rec:true, tip:"Quad 2 record: home vs. 31–75, neutral vs. 51–100, away vs. 76–135." },
+    { key:"q3",    label:"Q3",   dir:"desc", rec:true, tip:"Quad 3 record: home vs. 76–160, neutral vs. 101–200, away vs. 136–240." },
+    { key:"q4",    label:"Q4",   dir:"desc", rec:true, tip:"Quad 4 record: home vs. 161+, neutral vs. 201+, away vs. 241+." },
+    { key:"rec_h", label:"Home",    dir:"desc", rec:true, sep:true, tip:"Home record." },
+    { key:"rec_a", label:"Away",    dir:"desc", rec:true, tip:"Away record." },
+    { key:"rec_n", label:"Neutral", dir:"desc", rec:true, tip:"Neutral-site record." },
+  ],
 };
 
 const SCOPES = ["all", "split"];   // the Scope switch: the nightly All-games table, or Custom (split engine)
@@ -393,7 +408,8 @@ let handlersBound = false;
 // Identity columns always shown before the active stat group.
 const IDENTITY = ["rank", "logo", "team", "conf", "record"];
 
-function activeCols() { return COL_GROUPS[colGroup]; }
+// NET exists for the live season only.
+function activeCols() { return COL_GROUPS[colGroup].filter(c => !c.liveOnly || SEASON === CUR_SEASON); }
 function colByKey(k) {
   for (const g of Object.values(COL_GROUPS)) { const c = g.find(x=>x.key===k); if (c) return c; }
   return null;
@@ -451,9 +467,31 @@ async function loadScope(scope) {
   return TS[scope];
 }
 
+// ── Résumé columns (js/resume.js), computed when the group is open ──────────
+// All games: D-I games through Selection Sunday. Custom: the filtered games.
+async function attachResume(rows) {
+  const base = await loadScope("all");
+  if (!(await CS.load(SEASON, CUR_SEASON, base))) return;
+  const games = curScope === "split" ? CS.games()
+    : SplitEngine.games(CS.ix, { to: Resume.selectionSunday(SEASON) });
+  const resumes = Resume.build(games, CS.ix, base, CS.net);
+  for (const r of rows) {
+    const t = resumes.get(r.team_id);
+    r.net_rank = SEASON === CUR_SEASON ? CS.net[r.team_id] ?? null : null;
+    r.wab = t ? t.wab : null;
+    const recs = { q1: t?.q[0], q2: t?.q[1], q3: t?.q[2], q4: t?.q[3], rec_h: t?.H, rec_a: t?.A, rec_n: t?.N };
+    for (const [key, rec] of Object.entries(recs)) {
+      r[key] = rec ? rec[0] - rec[1] / 100 : null;
+      r[key + "_txt"] = rec ? `${rec[0]}–${rec[1]}` : null;
+    }
+  }
+  delete PCT_SORTED[curScope];
+}
+
 async function reload() {
   document.getElementById("count-label").textContent = "Loading…";
   allRows = await loadScope(curScope);
+  if (colGroup === "resume" && allRows.length) await attachResume(allRows);
   // Same rule as hoglib.season.scaled_min_games, so early-season tables aren't blank.
   const mostGames = allRows.reduce((most, r) => Math.max(most, r.games || 0), 0);
   const gameCounts = allRows.map(r => r.games || 0).sort((a, b) => a - b);
@@ -581,9 +619,10 @@ function showScope(scope) {
   CS.writeUrl(scope === "split");
 }
 
-function setGroup(g) {
+async function setGroup(g) {
+  if (g === "resume") await attachResume(allRows);
   colGroup = g;
-  ["ratings","box","advanced"].forEach(x =>
+  ["ratings","box","advanced","resume"].forEach(x =>
     document.getElementById("grp-"+x).classList.toggle("active", x===g));
   // Keep sort if the column is still visible; else default to the group's first col.
   if (!activeCols().some(c=>c.key===sortCol) && !IDENTITY.includes(sortCol)) {
@@ -591,6 +630,7 @@ function setGroup(g) {
   }
   buildHead();
   render();
+  buildFooter();
 }
 
 const GRP_LABEL = { adj: "Schedule Adjusted", raw: "No Adjustment", off: "Offense", def: "Defense" };
@@ -754,12 +794,13 @@ function sorted(rows) {
 function fmtCol(r, c) {
   const v = r[c.key];
   if (v == null) return "—";
+  if (c.rec)    return r[c.key + "_txt"];
   if (c.pct)    return (v*100).toFixed(c.dec ?? 1);
   if (c.signed) return (v>=0?"+":"−") + Math.abs(v).toFixed(c.dec ?? 1);
   return v.toFixed(c.dec ?? 1);
 }
 function cellClass(r, c) {
-  if (c.key === "net_eff" || c.key === "net_ppp" || c.key === "sos") {
+  if (c.key === "net_eff" || c.key === "net_ppp" || c.key === "sos" || c.key === "wab") {
     const v = r[c.key]; return v>0?"good":v<0?"bad":"";
   }
   return "";
@@ -791,7 +832,7 @@ function setDisplay(mode) {
 }
 
 function cellHTML(r, c) {
-  if (displayMode === "pct") {
+  if (displayMode === "pct" && !c.rec) {
     const pr = pctRank(c.key, r[c.key], c.dir === "desc");
     if (pr == null) return `<td class="num ${c.sep?'grp-sep':''}">—</td>`;
     const { bg, fg } = pctColor(pr);
@@ -828,6 +869,13 @@ function render() {
 
 function buildFooter() {
   if (!META) return;
+  if (colGroup === "resume") {
+    document.getElementById("footer-cap").textContent =
+      `Built ${META.built_at?.slice(0,10)} · ${META.season} season · ${allRows.length} teams. `
+      + `D-I opponents only. Quadrants use ${CS.netFrom}.`
+      + (curScope === "split" ? "" : " Games through Selection Sunday.");
+    return;
+  }
   document.getElementById("footer-cap").textContent =
     `Built ${META.built_at?.slice(0,10)} · ${META.season} season · ${allRows.length} teams. `
     + (curScope === "split" ? `Custom-scope ratings rate each opponent at its full-season level; `
