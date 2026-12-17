@@ -23,11 +23,33 @@ def clock_to_seconds(clock_minutes_value, clock_seconds_value):
         return 0
 
 
+def sort_plays(play_by_play):
+    """Plays in the order they happened, with a reset 0..n index.
+
+    ESPN's sequence_number isn't that order: plays added or corrected late get a
+    new, higher number but keep their own clock (2027: 29% of games have 5+
+    minutes of clock out of place). One misplaced substitution leaves the wrong
+    five on the floor for everything after it. So: period, then game clock. Plays
+    in the same second go by the running score, then by sequence_number.
+    """
+    keys = pd.DataFrame({
+        "game": play_by_play["game_id"],
+        "period": pd.to_numeric(play_by_play["period_number"], errors="coerce").astype("float64"),
+        "left": (pd.to_numeric(play_by_play["clock_minutes"], errors="coerce").astype("float64").fillna(0) * 60
+                 + pd.to_numeric(play_by_play["clock_seconds"], errors="coerce").astype("float64").fillna(0)),
+        "score": (pd.to_numeric(play_by_play["home_score"], errors="coerce").astype("float64").fillna(0)
+                  + pd.to_numeric(play_by_play["away_score"], errors="coerce").astype("float64").fillna(0)),
+        "sequence": pd.to_numeric(play_by_play["sequence_number"], errors="coerce").astype("float64"),
+    }, index=play_by_play.index)
+    order = keys.sort_values(["game", "period", "left", "score", "sequence"],
+                             ascending=[True, True, False, True, True], kind="stable").index
+    return play_by_play.loc[order].reset_index(drop=True)
+
+
 def build_stints(play_by_play, starters_by_game_team):
     """Assign a stint_id to every play; return (play_by_play, stint_lineup_info).
 
-    play_by_play must be sorted by (game_id, sequence_number) with a reset 0..n
-    index, and carry: game_id, home_team_id, away_team_id, team_id, athlete_id_1,
+    play_by_play must be in sort_plays() order, and carry: game_id, home_team_id, away_team_id, team_id, athlete_id_1,
     is_subbing_in, is_subbing_out. starters_by_game_team maps (game_id, team_id)
     → frozenset of starter athlete_ids.
 

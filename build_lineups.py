@@ -156,7 +156,7 @@ pbp["is_blk"]  = _tt.str.contains("Block", na=False)
 pbp["is_foul"] = _tt.str.contains("Foul", na=False)
 # Assist heuristic: an assisted made FG names the passer in parentheses.
 pbp["is_ast"]  = pbp["is_fgm"] & _txt.str.contains(r"\(", na=False) & _txt.str.contains(r"\)", na=False)
-pbp = pbp.sort_values(["game_id", "sequence_number"]).reset_index(drop=True)
+pbp = stints.sort_plays(pbp)
 
 # Box-score possession total per (game, team) — the scale target.
 tb = team_box_df.copy()
