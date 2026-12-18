@@ -243,7 +243,7 @@
       <span class="nm">${tl(tid)}</span><span class="rc">${T(tid).record}</span>
       <span class="tag">${net >= 0 ? "+" : ""}${net.toFixed(1)}</span>
       <span class="v">${p ? Math.round(prob * 100) + "%" : ""}</span></div>`;
-    const when = [b.start ? new Date(b.start).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "TBD", b.tv]
+    const when = [b.start ? gameTime(b.start) : "TBD", b.tv]
       .filter(Boolean).join(" · ");
     const spread = p ? `${escHtml(T(fav).abbr ?? T(fav).short)} -${Math.abs(p.spread).toFixed(1)}` : "";
     cards.push(`<div class="hm-card">
@@ -269,7 +269,7 @@
     return { g, start, away, home: hm, neutral, tbd, tv, provider, details, p, fav };
   });
   const timeOf = (s) => (s.tbd || !s.start) ? "TBD"
-    : new Date(s.start).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+    : gameTime(s.start);
   const ab = (tid) => escHtml(T(tid).abbr ?? T(tid).short);
   const modelSpread = (s) => !s.p ? "" : Math.abs(s.p.spread) < 0.05 ? "PK" : `${ab(s.fav)} -${Math.abs(s.p.spread).toFixed(1)}`;
 

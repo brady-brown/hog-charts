@@ -300,9 +300,9 @@ function predict(gm) {
 const spreadText = (p) => Math.abs(p.spread) < 0.05 ? "PK"
   : `${escHtml(team(p.fav).abbr ?? team(p.fav).short)} -${Math.abs(p.spread).toFixed(1)}`;
 
-function startText(gm, opts = { hour: "numeric", minute: "2-digit" }) {
+function startText(gm) {
   if (gm.tbd || !gm.start) return "TBD";
-  return new Date(gm.start).toLocaleTimeString("en-US", opts);
+  return gameTime(gm.start);
 }
 
 function matchesConf(gm) {
