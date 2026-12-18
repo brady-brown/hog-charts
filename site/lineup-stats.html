@@ -31,7 +31,7 @@
       #lu-table thead th:first-child { z-index: 4; background: var(--card2); }
       #lu-table tbody td:first-child { background: var(--card); font-size: .76rem; line-height: 1.35;
         min-width: 116px !important; width: 116px; max-width: 116px; white-space: normal; padding-left: 8px; padding-right: 6px; }
-      #lu-table tbody tr.sel td:first-child { background: #FFF4EC; }
+      #lu-table tbody tr.sel td:first-child { background: color-mix(in srgb, var(--t1) 10%, var(--card)); }
       #lu-table thead th:first-child { min-width: 116px !important; width: 116px; max-width: 116px; }
       #lu-table td.combo { min-width: 140px !important; width: 140px; max-width: 140px; }
       #lu-table thead th:first-child { min-width: 140px !important; width: 140px; max-width: 140px; }
@@ -51,11 +51,11 @@
     #lu-table thead th:hover { color: var(--ink); }
     #lu-table thead th.sort-asc::after  { content: " ↑"; color: var(--t1); }
     #lu-table thead th.sort-desc::after { content: " ↓"; color: var(--t1); }
-    #lu-table tbody tr { border-bottom: 1px solid var(--line2); }
+    #lu-table tbody tr { border-bottom: 1px solid var(--line2, var(--line)); }
     #lu-table tbody tr:last-child { border-bottom: none; }
     #lu-table.clickable tbody tr { cursor: pointer; }
     #lu-table tbody tr:hover { background: var(--card2); }
-    #lu-table tbody tr.sel { background: #FFF4EC; box-shadow: inset 3px 0 0 var(--t1); }
+    #lu-table tbody tr.sel { background: color-mix(in srgb, var(--t1) 10%, var(--card)); box-shadow: inset 3px 0 0 var(--t1); }
     #lu-table tbody td { padding: 7px 10px; vertical-align: middle; }
     #lu-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
     #lu-table td.combo { min-width: 240px; max-width: 520px; white-space: normal; font-weight: 600; padding-top: 9px; padding-bottom: 9px; }
@@ -177,7 +177,7 @@
       padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: right; }
     .zt-tbl th:first-child { text-align: left; }
     .zt-tbl td { padding: 7px 10px; text-align: right; font-variant-numeric: tabular-nums;
-      border-bottom: 1px solid var(--line2); }
+      border-bottom: 1px solid var(--line2, var(--line)); }
     .zt-tbl td:first-child { text-align: left; font-weight: 600; }
     .zt-tbl tr:last-child td { border-bottom: none; }
   </style>
