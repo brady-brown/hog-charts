@@ -426,7 +426,7 @@ async function loadGames() {
   const { shortDate, shootLine } = Games;
   const cols = ["FG", "3P", "FT", "REB", "AST", "TOV", "STL", "BLK"];
   const tipTime = (u) => u.tbd || !u.start ? "TBD"
-    : new Date(u.start).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+    : gameTime(u.start);
   table.innerHTML = `<tr><th>Date</th><th class="gm-pin">Opp</th><th>Result</th>${cols.map(c => `<th>${c}</th>`).join("")}${live ? "<th></th>" : ""}</tr>` +
     played.map(g => { const t = g.totals; return `
       <tr class="gm-row" data-game="${g.g}">

@@ -1,6 +1,10 @@
 // Shared utilities for cbbstats
 
 const logoUrl   = (id) => `https://a.espncdn.com/i/teamlogos/ncaa/500/${id}.png`;
+// A game's tip time in the viewer's own time zone, labelled with it ("7:00 PM CST"),
+// so nobody has to guess whose clock the site means.
+const gameTime = (iso) => new Date(iso).toLocaleTimeString("en-US",
+  { hour: "numeric", minute: "2-digit", timeZoneName: "short" });
 const playerUrl = (id) => `https://a.espncdn.com/i/headshots/mens-college-basketball/players/full/${id}.png`;
 
 // Team/player name → URL slug. MUST stay identical to the Python slugify() in
