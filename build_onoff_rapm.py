@@ -213,6 +213,7 @@ def run_pipeline(game_filter="reg", fit_rapm=True):
         "game_id", "sequence_number", "type_text", "text", "team_id",
         "athlete_id_1", "athlete_id_2", "scoring_play", "score_value",
         "shooting_play", "home_team_id", "away_team_id",
+        "period_number", "clock_minutes", "clock_seconds", "home_score", "away_score",   # sort_plays
     ]
     has_points_attempted_column = "points_attempted" in play_by_play.columns
     if has_points_attempted_column:
@@ -242,7 +243,8 @@ def run_pipeline(game_filter="reg", fit_rapm=True):
     play_by_play["is_free_throw_made"]  = play_by_play["is_free_throw"] & play_by_play["scoring_play"]
     play_by_play["is_off_rebound"]      = play_by_play["type_text"].str.contains("Offensive Rebound", na=False)
     play_by_play["is_def_rebound"]      = play_by_play["type_text"].str.contains("Defensive Rebound", na=False)
-    play_by_play = play_by_play.sort_values(["game_id", "sequence_number"]).reset_index(drop=True)
+    from hoglib import stints
+    play_by_play = stints.sort_plays(play_by_play)
 
     # -----------------------------------------------------------------------
     # Game-level possession estimates from team box scores
@@ -275,7 +277,6 @@ def run_pipeline(game_filter="reg", fit_rapm=True):
     # Each stint is a period between two substitutions where lineups are fixed.
     # -----------------------------------------------------------------------
     print("  Building stints...")
-    from hoglib import stints
     play_by_play, stint_lineup_info = stints.build_stints(play_by_play, starters_by_game_team)
     print(f"  {len(stint_lineup_info):,} stints built")
 
