@@ -33,8 +33,12 @@
         min-width: 116px !important; width: 116px; max-width: 116px; white-space: normal; padding-left: 8px; padding-right: 6px; }
       #lu-table tbody tr.sel td:first-child { background: #FFF4EC; }
       #lu-table thead th:first-child { min-width: 116px !important; width: 116px; max-width: 116px; }
-      #lu-table td.combo .nm-short { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* one name per line */
-      #lu-table td.combo .combo-sep { display: none; }
+      #lu-table td.combo { min-width: 140px !important; width: 140px; max-width: 140px; }
+      #lu-table thead th:first-child { min-width: 140px !important; width: 140px; max-width: 140px; }
+      #lu-table td.combo .lu-players { flex-direction: column; align-items: flex-start; gap: 4px; }
+      #lu-table td.combo .lu-p { gap: 5px; max-width: 100%; }
+      #lu-table td.combo .lu-p .av { width: 18px; height: 18px; font-size: .5rem; }
+      #lu-table td.combo .nm-short { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     }
     #lu-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; white-space: nowrap; }
     #lu-table thead th {
@@ -54,10 +58,27 @@
     #lu-table tbody tr.sel { background: #FFF4EC; box-shadow: inset 3px 0 0 var(--t1); }
     #lu-table tbody td { padding: 7px 10px; vertical-align: middle; }
     #lu-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
-    #lu-table td.combo { max-width: 340px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+    #lu-table td.combo { min-width: 240px; max-width: 520px; white-space: normal; font-weight: 600; padding-top: 9px; padding-bottom: 9px; }
     .good { color: #16A34A; font-weight: 700; }
     .bad  { color: #DC2626; font-weight: 700; }
     .empty { color: var(--muted); font-size: .9rem; padding: 26px; text-align: center; }
+
+    /* Headshots. The initials sit behind the photo and show when ESPN has none. */
+    .av { position: relative; flex: none; display: inline-grid; place-items: center;
+      width: 26px; height: 26px; border-radius: 50%; overflow: hidden;
+      background: var(--card2); box-shadow: 0 0 0 1px var(--line);
+      color: var(--dim); font-size: .62rem; font-weight: 800; letter-spacing: .02em; }
+    .av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+      object-position: top center; transform: scale(1.35) translateY(9%);
+      background: var(--card2); }   /* covers the initials: ESPN's PNGs are transparent */
+    .av.sm { width: 20px; height: 20px; font-size: .52rem; }
+    .av.lg { width: 44px; height: 44px; font-size: .8rem; box-shadow: 0 0 0 2px var(--card), 0 0 0 3px var(--line); }
+    /* A lineup cell: one headshot + name per player, wrapping onto a second line
+       for big units instead of cutting names off. */
+    .lu-players { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; white-space: nowrap; }
+    .lu-p { display: inline-flex; align-items: center; gap: 7px; }
+    .lu-p a { color: var(--ink); }
+    .lu-p a:hover { color: var(--t1); }
 
     .filters { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 12px; }
     .filters .form-group { flex: 1; min-width: 160px; }
@@ -87,7 +108,7 @@
     .pp {
       display: inline-flex; align-items: center; gap: 6px; cursor: grab;
       background: var(--card2); border: 1px solid var(--line); border-radius: 999px;
-      padding: 3px 12px; font-size: .82rem; font-weight: 600; color: var(--ink);
+      padding: 3px 12px 3px 3px; font-size: .82rem; font-weight: 600; color: var(--ink);
       transition: border-color .12s; user-select: none;
     }
     .pp:hover { border-color: var(--t1); }
@@ -130,8 +151,13 @@
       font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
     .rcard .sub { color: var(--dim); font-size: .76rem; margin-top: 4px; }
     .rcard .big.good { color: #16A34A; } .rcard .big.bad { color: var(--t1); }
-    .who { font-size: .85rem; font-weight: 700; color: var(--ink); margin: 0 0 8px; }
-    .who span { color: var(--muted); font-weight: 600; }
+    .who { display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+      font-size: .9rem; font-weight: 700; color: var(--ink); margin: 0 0 10px; }
+    .who .muted { color: var(--muted); font-weight: 600; }
+    .who .faces { display: flex; }
+    .who .faces .av + .av { margin-left: -10px; }
+    .who .off-face { opacity: .45; filter: grayscale(1); }
+    .who .team-logo { width: 40px; height: 40px; object-fit: contain; }
 
     .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       gap: 18px; align-items: start; }
@@ -455,7 +481,7 @@ async function loadTeam(team) {
   renderAll();
   const season = SEASON;
   const ids = await loadNameIds(season, team);
-  if (curSlug === slug && SEASON === season) { NAME_IDS = ids; renderTable(); }
+  if (curSlug === slug && SEASON === season) { NAME_IDS = ids; renderPicker(); renderTable(); renderLive(); }
 }
 
 // ── scope ──────────────────────────────────────────────────────────────────
@@ -595,7 +621,7 @@ function renderAll() {
 
 function chip(name, where, mins) {
   const cls = where === "on" ? "in-on" : where === "off" ? "in-off" : "";
-  return `<span class="pp ${cls}" draggable="true" data-n="${escHtml(name)}" title="${escHtml(name)}">${escHtml(name)}` +
+  return `<span class="pp ${cls}" draggable="true" data-n="${escHtml(name)}" title="${escHtml(name)}">${avatar(name, "sm")}${escHtml(name)}` +
          (mins != null ? `<span class="mins">${Math.round(mins)}m</span>` : "") + `</span>`;
 }
 function renderPicker() {
@@ -639,8 +665,23 @@ function bindDropZone(id) {
 
 const v = (val, dec = 1) => val != null ? Number(val).toFixed(dec) : "—";
 const netClass = (val) => val == null ? "" : val > 0 ? "good" : val < 0 ? "bad" : "";
-const comboHtml = (combo) => (combo ?? "").split(", ")
-  .map(name => playerLink(NAME_IDS[name], name, SEASON, shortPlayerName(name))).join('<span class="combo-sep">, </span>');
+// Player id by name: the team's game file, then the stints' roster.
+function pid(name) {
+  if (NAME_IDS[name] != null) return NAME_IDS[name];
+  const p = B?.payload.roster.find(r => r.n === name);
+  return p?.id ?? null;
+}
+const initials = (name) => String(name).replace(/\b(Jr|Sr|II|III|IV)\.?$/i, "").trim()
+  .split(/\s+/).map(w => w[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
+function avatar(name, cls = "") {
+  const id = pid(name);
+  return `<span class="av ${cls}">${escHtml(initials(name))}` +
+    (id != null ? `<img src="${playerUrl(id)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : "") +
+    `</span>`;
+}
+// Full names on desktop (big units wrap to a second line); phones get the short form.
+const comboHtml = (combo) => `<div class="lu-players">` + (combo ?? "").split(", ").map(name =>
+  `<span class="lu-p">${avatar(name)}${playerLink(pid(name), name, SEASON, shortPlayerName(name))}</span>`).join("") + `</div>`;
 const isPicked = (combo) => {
   const names = combo.split(", ");
   return !offFloor.length && names.length === onFloor.length && names.every(n => onFloor.includes(n));
@@ -687,7 +728,12 @@ function renderLive() {
   const result = LineupEngine.filter(B.engine, on, off, scopeArg());
   const r = result.ratings;
   const who = picked ? conditionText() : curTeam;
-  $("who").innerHTML = escHtml(who) + (picked ? "" : ` <span>· whole team</span>`);
+  const tid = B.payload.team_id;
+  $("who").innerHTML = picked
+    ? `<span class="faces">${onFloor.map(n => avatar(n, "lg")).join("")}${offFloor.map(n => avatar(n, "lg off-face")).join("")}</span>
+       <span>${escHtml(who)}</span>`
+    : `${tid != null ? `<img class="team-logo" src="${logoUrl(tid)}" alt="" onerror="this.remove()">` : ""}
+       <span>${escHtml(who)} <span class="muted">· whole team</span></span>`;
 
   if (!r) {
     $("cards").innerHTML = `<div class="rcard" style="grid-column:1/-1">
