@@ -20,7 +20,7 @@ SITE_URL = "https://cbbstats.org"
 # Tool pages. Not listed: player/team (added per id below), game-chart pages
 # (need an id), scout-report (redirects to the team page's Scout tab).
 STATIC_PAGES = ["", "games.html", "prediction.html", "net-ratings.html", "player-stats.html",
-                "lineup-stats.html", "lineup-builder.html", "postseason.html",
+                "lineup-stats.html", "postseason.html",
                 "shot-charts.html", "glossary.html"]
 
 RECENT_SEASONS = 2   # players/teams from the live season and the one before it

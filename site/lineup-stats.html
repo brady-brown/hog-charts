@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Lineup Stats | cbbstats</title>
+  <title>Lineups | cbbstats</title>
   <meta name="description" content="Free and accessible college basketball analytics">
   <meta property="og:site_name" content="cbbstats">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Lineup Stats | cbbstats">
+  <meta property="og:title" content="Lineups | cbbstats">
   <meta property="og:description" content="Free and accessible college basketball analytics">
   <meta property="og:image" content="https://cbbstats.org/img/og.jpg">
   <meta name="twitter:card" content="summary_large_image">
@@ -16,7 +16,12 @@
   <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
   <meta name="theme-color" content="#F6F7FA">
   <style>
-    .tbl-wrap { overflow-x: auto; border-radius: 14px; border: 1px solid var(--line); }
+    /* ── lineup table ──────────────────────────────────────────────────── */
+    /* The table scrolls inside its own box so the picker and the ratings above
+       it stay on screen while you click through rows. */
+    .tbl-wrap { overflow: auto; max-height: 460px; border-radius: 14px; border: 1px solid var(--line);
+      background: var(--card); margin-bottom: 18px; }
+    .embedded .tbl-wrap { max-height: 520px; }
     /* Mobile: pin the lineup (player names) column while stats scroll. */
     @media (max-width: 700px) {
       #lu-table thead th { z-index: 3; }
@@ -24,48 +29,131 @@
       #lu-table tbody td:first-child { position: sticky; left: 0; z-index: 2;
         box-shadow: 1px 0 0 var(--line); }
       #lu-table thead th:first-child { z-index: 4; background: var(--card2); }
-      #lu-table tbody td:first-child { background: var(--bg); font-size: .76rem; line-height: 1.35;
+      #lu-table tbody td:first-child { background: var(--card); font-size: .76rem; line-height: 1.35;
         min-width: 116px !important; width: 116px; max-width: 116px; white-space: normal; padding-left: 8px; padding-right: 6px; }
+      #lu-table tbody tr.sel td:first-child { background: #FFF4EC; }
       #lu-table thead th:first-child { min-width: 116px !important; width: 116px; max-width: 116px; }
       #lu-table td.combo .nm-short { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* one name per line */
       #lu-table td.combo .combo-sep { display: none; }
     }
-    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; white-space: nowrap; }
-    thead th {
+    #lu-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; white-space: nowrap; }
+    #lu-table thead th {
       background: var(--card2); color: var(--muted);
       font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
-      padding: 9px 10px; border-bottom: 1px solid var(--line);
+      padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: left;
       cursor: pointer; user-select: none; position: sticky; top: 0; z-index: 1;
     }
-    thead th:hover { color: var(--ink); }
-    thead th.sort-asc::after  { content: " ↑"; color: var(--t1); }
-    thead th.sort-desc::after { content: " ↓"; color: var(--t1); }
-    tbody tr { border-bottom: 1px solid var(--line2); }
-    tbody tr:last-child { border-bottom: none; }
-    tbody tr:hover { background: var(--card2); }
-    tbody td { padding: 7px 10px; vertical-align: middle; }
-    td.num { text-align: right; font-variant-numeric: tabular-nums; }
-    td.combo { max-width: 340px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #lu-table thead th.num { text-align: right; }
+    #lu-table thead th:hover { color: var(--ink); }
+    #lu-table thead th.sort-asc::after  { content: " ↑"; color: var(--t1); }
+    #lu-table thead th.sort-desc::after { content: " ↓"; color: var(--t1); }
+    #lu-table tbody tr { border-bottom: 1px solid var(--line2); }
+    #lu-table tbody tr:last-child { border-bottom: none; }
+    #lu-table.clickable tbody tr { cursor: pointer; }
+    #lu-table tbody tr:hover { background: var(--card2); }
+    #lu-table tbody tr.sel { background: #FFF4EC; box-shadow: inset 3px 0 0 var(--t1); }
+    #lu-table tbody td { padding: 7px 10px; vertical-align: middle; }
+    #lu-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    #lu-table td.combo { max-width: 340px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
     .good { color: #16A34A; font-weight: 700; }
     .bad  { color: #DC2626; font-weight: 700; }
-    .filters {
-      display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 12px;
-    }
+    .empty { color: var(--muted); font-size: .9rem; padding: 26px; text-align: center; }
+
+    .filters { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 12px; }
     .filters .form-group { flex: 1; min-width: 160px; }
     .filters .form-group.narrow { flex: 0 0 110px; }
-    .count-label { color: var(--muted); font-size: .8rem; margin-bottom: 10px; }
+    .count-label { color: var(--muted); font-size: .8rem; margin-bottom: 8px; }
 
-    /* Size tab bar */
-    .size-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
+    .size-tabs { display: flex; gap: 4px; }
     .size-tabs button {
       background: none; border: none; cursor: pointer;
       font-family: inherit; font-size: .95rem; font-weight: 700;
       color: var(--muted); padding: 10px 18px;
-      border-bottom: 2px solid transparent; margin-bottom: -1px;
-      transition: color .12s;
+      border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color .12s;
     }
     .size-tabs button:hover { color: var(--ink); }
     .size-tabs button.active { color: var(--ink); border-bottom-color: var(--t1); }
+    .size-tabs button:disabled { opacity: .35; cursor: default; }
+
+    /* ── player picker: drag between buckets, or click to cycle ────────── */
+    .picker { background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+      padding: 14px 16px; margin-bottom: 14px; }
+    .picker-head { display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+    .picker-head .lbl { font-size: .78rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .05em; color: var(--muted); }
+    .picker-head .actions { display: flex; gap: 12px; align-items: center; }
+    .pool { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pp {
+      display: inline-flex; align-items: center; gap: 6px; cursor: grab;
+      background: var(--card2); border: 1px solid var(--line); border-radius: 999px;
+      padding: 3px 12px; font-size: .82rem; font-weight: 600; color: var(--ink);
+      transition: border-color .12s; user-select: none;
+    }
+    .pp:hover { border-color: var(--t1); }
+    .pp:active { cursor: grabbing; }
+    .pp.dragging { opacity: .45; }
+    .pp.in-on  { border-color: #16A34A; box-shadow: inset 3px 0 0 #16A34A; }
+    .pp.in-off { border-color: var(--t1); box-shadow: inset 3px 0 0 var(--t1); }
+    .pp .mins { color: var(--dim); font-weight: 500; font-size: .74rem; }
+    .link-btn { background: none; border: none; color: var(--muted); cursor: pointer;
+      font-family: inherit; font-size: .8rem; text-decoration: underline; padding: 0; }
+    .link-btn:hover { color: var(--t1); }
+    .flip-btn { background: var(--card2); border: 1px solid var(--line); border-radius: 8px;
+      color: var(--ink); cursor: pointer; font-family: inherit; font-size: .8rem;
+      font-weight: 600; padding: 5px 12px; }
+    .flip-btn:hover:not(:disabled) { border-color: var(--t1); color: var(--t1); }
+    .flip-btn:disabled { opacity: .4; cursor: default; }
+    .buckets { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+    @media (max-width: 640px) { .buckets { grid-template-columns: 1fr; } }
+    .zone-drop { border: 1.5px dashed var(--line); border-radius: 10px; padding: 10px 12px;
+      background: var(--card2); transition: border-color .12s, background .12s; }
+    .zone-drop.over { border-color: var(--t1); border-style: solid; background: var(--card); }
+    .zone-drop .zt { font-size: .72rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .05em; color: var(--muted); margin-bottom: 8px;
+      display: flex; align-items: center; gap: 6px; }
+    .zone-drop .zt .dot { width: 8px; height: 8px; border-radius: 50%; }
+    .drop-on  .zt .dot { background: #16A34A; }
+    .drop-off .zt .dot { background: var(--t1); }
+    .zchips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 30px; align-items: center; }
+    .zchips .ph, .pool .ph { color: var(--dim); font-size: .8rem; }
+    .hint { color: var(--dim); font-size: .78rem; margin-top: 8px; }
+
+    /* ── ratings + shots for the players picked (live season only) ─────── */
+    .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+    @media (max-width: 880px) { .cards { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 380px) { .cards { grid-template-columns: 1fr; } }
+    .rcard { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; }
+    .rcard .t { font-size: .72rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .06em; color: var(--muted); margin-bottom: 4px; }
+    .rcard .big { font-size: 1.7rem; font-weight: 900; line-height: 1.1;
+      font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+    .rcard .sub { color: var(--dim); font-size: .76rem; margin-top: 4px; }
+    .rcard .big.good { color: #16A34A; } .rcard .big.bad { color: var(--t1); }
+    .who { font-size: .85rem; font-weight: 700; color: var(--ink); margin: 0 0 8px; }
+    .who span { color: var(--muted); font-weight: 600; }
+
+    .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 18px; align-items: start; }
+    @media (max-width: 880px) { .split { grid-template-columns: 1fr; } }
+    .split[hidden] { display: none; }
+    .panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+    .panel h3 { margin: 0 0 4px; font-size: .95rem; font-weight: 800; }
+    .panel .psub { color: var(--muted); font-size: .78rem; margin: 0 0 12px; }
+    .side-toggle { display: flex; gap: 4px; margin-bottom: 12px; }
+    .side-toggle button { background: var(--card2); border: 1px solid var(--line);
+      color: var(--muted); border-radius: 8px; cursor: pointer; font-family: inherit;
+      font-size: .78rem; font-weight: 700; padding: 5px 12px; }
+    .side-toggle button.active { color: var(--ink); border-color: var(--t1); }
+    .zt-tbl { width: 100%; border-collapse: collapse; font-size: .85rem; }
+    .zt-tbl th { background: var(--card2); color: var(--muted); font-size: .72rem;
+      font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+      padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: right; }
+    .zt-tbl th:first-child { text-align: left; }
+    .zt-tbl td { padding: 7px 10px; text-align: right; font-variant-numeric: tabular-nums;
+      border-bottom: 1px solid var(--line2); }
+    .zt-tbl td:first-child { text-align: left; font-weight: 600; }
+    .zt-tbl tr:last-child td { border-bottom: none; }
   </style>
 </head>
 <body>
@@ -76,31 +164,26 @@
 
 <div class="container">
 
-  <h2>Lineup Stats</h2>
-  <div class="seg page-modes">
-    <a href="lineup-stats.html" class="active">Lineup Stats</a>
-    <a href="lineup-builder.html">Lineup Builder</a>
-  </div>
+  <h2>Lineups</h2>
   <p class="page-sub">
     Per-100 possession efficiency for 1–5 man unit combinations.
     Select a team, then browse by lineup size. NetRtg = points scored minus allowed per 100 possessions.
   </p>
 
-  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:0">
-    <div class="size-tabs" style="border-bottom:none;margin-bottom:0">
-      <button class="active" onclick="setSize('1')">1-Man</button>
-      <button onclick="setSize('2')">2-Man</button>
-      <button onclick="setSize('3')">3-Man</button>
-      <button onclick="setSize('5')">5-Man</button>
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;border-bottom:1px solid var(--line);margin-bottom:18px">
+    <div class="size-tabs" id="size-tabs">
+      <button class="active" data-size="1">1-Man</button>
+      <button data-size="2">2-Man</button>
+      <button data-size="3">3-Man</button>
+      <button data-size="5">5-Man</button>
     </div>
-    <div class="ctl-group"><span class="ctl-label">Scope</span>
+    <div class="ctl-group" style="margin-bottom:6px"><span class="ctl-label">Scope</span>
       <div class="seg">
-        <button class="active" id="btn-all" onclick="setScope('all')">All games</button>
-        <button id="btn-split" onclick="setScope('split')">Custom</button>
+        <button class="active" id="btn-all">All games</button>
+        <button id="btn-split">Custom</button>
       </div>
     </div>
   </div>
-  <div style="border-bottom:1px solid var(--line);margin-bottom:18px"></div>
 
   <div class="filters">
     <div class="form-group narrow embed-hide">
@@ -111,22 +194,49 @@
       <label for="team-sel">Team</label>
       <select id="team-sel" disabled><option>Loading…</option></select>
     </div>
-    <div class="form-group">
-      <label for="search">Search player in lineup</label>
-      <input type="text" id="search" placeholder="e.g. a player's name">
-    </div>
     <div class="form-group narrow">
       <label for="min-poss">Min poss</label>
       <input type="number" id="min-poss" value="0" min="0" max="2000" step="25">
     </div>
   </div>
 
-  <!-- Custom scope: any slice of games, rebuilt from the Lineup Builder's
-       stints (js/custom-scope.js + js/split-engine.js + js/lineup-engine.js) -->
+  <!-- Custom scope: any slice of games (js/custom-scope.js + js/split-engine.js),
+       rebuilt from the team's stints (js/lineup-engine.js) -->
   <div id="split-panel" hidden></div>
 
-  <div class="count-label" id="count-label">Loading…</div>
+  <!-- Players on / off the floor. Narrows the table to lineups with the On
+       players and without the Off players; on the live season it also drives
+       the ratings and shot charts below. -->
+  <div class="picker">
+    <div class="picker-head">
+      <span class="lbl" id="pick-lbl">Drag players into a bucket</span>
+      <span class="actions">
+        <button class="flip-btn" id="flip-btn" title="Swap the two buckets">⇄ Flip</button>
+        <button class="link-btn" id="clear-btn">Clear</button>
+      </span>
+    </div>
+    <div class="buckets">
+      <div class="zone-drop drop-on" id="drop-on" data-bucket="on">
+        <div class="zt"><span class="dot"></span>On floor</div>
+        <div class="zchips" id="chips-on"></div>
+      </div>
+      <div class="zone-drop drop-off" id="drop-off" data-bucket="off">
+        <div class="zt"><span class="dot"></span>Off floor</div>
+        <div class="zchips" id="chips-off"></div>
+      </div>
+    </div>
+    <div class="pool" id="pool" data-bucket="pool"></div>
+    <div class="hint">Sorted by minutes. Drag a player into a bucket, or click to cycle him
+      Available → On → Off → Available. Drop him back on this row to remove him.
+      Click a lineup in the table to load it.</div>
+  </div>
 
+  <div id="live-cards" hidden>
+    <p class="who" id="who"></p>
+    <div class="cards" id="cards"></div>
+  </div>
+
+  <div class="count-label" id="count-label">Loading…</div>
   <div class="tbl-wrap">
     <table id="lu-table">
       <thead>
@@ -148,6 +258,26 @@
     </table>
   </div>
 
+  <div class="split" id="live-shots" hidden>
+    <div class="panel">
+      <h3 id="chart-title">Shot chart</h3>
+      <p class="psub" id="chart-sub"></p>
+      <div class="side-toggle">
+        <button id="side-own" class="active">Our shots</button>
+        <button id="side-opp">Opponent shots</button>
+      </div>
+      <div id="zone-chart"></div>
+    </div>
+    <div class="panel">
+      <h3>Shot profile</h3>
+      <p class="psub" id="tbl-sub"></p>
+      <table class="zt-tbl">
+        <thead><tr><th>Area</th><th>FG%</th><th>FGA</th><th>Freq</th></tr></thead>
+        <tbody id="z-body"></tbody>
+      </table>
+    </div>
+  </div>
+
   <p class="caption" style="margin-top:10px">
     All rate stats are per 100 possessions. Minimum possessions filter removes small-sample lineups.
     1-Man = individual on/off; 5-Man = full 5-player units.
@@ -158,68 +288,66 @@
 </div>
 
 <script src="js/common.js"></script>
+<script src="js/zone-chart.js"></script>
 <script src="js/lineup-engine.js"></script>
 <script src="js/split-engine.js"></script>
 <script src="js/custom-scope.js"></script>
 <script>
-let INDEX    = null;   // lineup-index.json: {teams, slugs, meta}
-let TEAM_DATA = {};    // cache: "{season}/{slug}" → parsed team JSON
-let curSize  = "1";
-let curScope = "all";       // "all" = nightly tables, "split" = Custom
-let CUR_SEASON = null;
+/* One page for Lineup Stats + Lineup Builder.
 
-// ── Custom scope: rebuild the combos in the browser from the Lineup Builder's
-// per-team stints (data/{season}/builder/{slug}.json), restricted to the games
-// the shared panel picks. Seasons without those stints (past seasons: the
-// archived play-by-play is missing too many substitutions to rebuild lineups)
-// fall back to the nightly tables, so Games: All / Conference still work there.
+   Table rows: the nightly tables (lineups/{slug}.json) for All games; for Custom,
+   rebuilt in the browser from the team's stints (builder/{slug}.json). Past
+   seasons have no stints (the archived play-by-play is missing too many
+   substitutions), so there Custom only offers the nightly All / Conference tables
+   and the ratings + shot panels stay hidden.
+
+   Players picked On / Off narrow the table (lineups that include every On player
+   and none of the Off players) and, on the live season, drive the ratings and
+   shot charts through LineupEngine.filter. Clicking a row puts its players On. */
+const SIZES = ["1", "2", "3", "5"];
+
+let SEASON = null, CUR_SEASON = null;
+let INDEX = null;            // lineup-index.json: {teams, slugs, meta}
+let BUILDER_INDEX = null;    // lineup-builder-index.json (live season)
+let curTeam = null, curSlug = null;
+const TEAM_DATA = {};        // "{season}/{slug}" → nightly lineup tables
+const BUILDER = {};          // "{season}/{slug}" → {payload, engine} | null
+let B = null;                // stints for the team on screen, or null
+let curSize = "1", curScope = "all", curSide = "own";
+let sortCol = "Avg_Poss", sortDir = "desc";
+let onFloor = [], offFloor = [];   // player names (lineup tables carry names only)
+let NAME_IDS = {};           // player name → id, for links
+const TEAM_IDS = {};         // season → {team name → team id}
+let BASELINES = null;
+
+// Custom scope
 let CS = null, CS_TEAMS = null;
-const BUILDER = {};          // "{season}/{slug}" → {payload, engine}
-let CUSTOM_ROWS = null;      // size → rows for the team + filter on screen
-let CUSTOM_LIVE = false;     // true = rebuilt from stints; false = nightly tables only
-async function loadBuilder(slug) {
-  const key = `${SEASON}/${slug}`;
-  if (!(key in BUILDER)) {
-    const payload = await loadJSON(`data/${SEASON}/builder/${slug}.json`).catch(() => null);
-    BUILDER[key] = payload ? { payload, engine: LineupEngine.index(payload) } : null;
-  }
-  return BUILDER[key];
-}
-async function customReady() {
-  if (!curSlug) return false;
-  if (!CS_TEAMS) CS_TEAMS = (await loadJSON(`data/${SEASON}/team-stats-all.json`).catch(() => null))?.team_stats || [];
-  if (!(await CS.load(SEASON, CUR_SEASON, CS_TEAMS))) return false;
-  const b = await loadBuilder(curSlug);
-  CUSTOM_LIVE = !!b && (b.payload.stride || 0) >= 17 && !!CS.ix.ids;
-  return true;
-}
-function computeCustom() {
-  CUSTOM_ROWS = {};
-  if (!CUSTOM_LIVE) {
-    // Nightly tables only: whole-season All or Conference, nothing narrower.
-    const st = CS.state, data = TEAM_DATA[`${SEASON}/${curSlug}`];
-    const plain = !st.lastN && !st.venues && !st.quads && st.from === CS.def.from && st.to === CS.def.to;
-    const table = plain && st.type === "all" ? data?.overall : plain && st.type === "conf" ? data?.conf : null;
-    CUSTOM_ROWS = table || {};
-    CS.setNote(table ? "" : "This season only has All and Conference lineup tables.");
-    return;
-  }
-  const b = BUILDER[`${SEASON}/${curSlug}`];
-  if (!b) return;
-  const tid = b.payload.team_id;
-  const ids = CS.games().filter(r => r.tid === tid).map(r => CS.ix.ids[r.gi]);
-  const filter = LineupEngine.gameFilter(b.engine, ids);
-  for (const size of ["1", "2", "3", "5"]) CUSTOM_ROWS[size] = LineupEngine.combos(b.engine, size, filter);
-  CS.setNote(`${CS.quadNote()}D-I opponents only.`);
-}
-let sortCol  = "Avg_Poss";
-let sortDir  = "desc";
-let SEASON   = null;
-let curSlug  = null;
-let NAME_IDS = {};     // player name → id for the team on screen (lineups carry names only)
-const TEAM_IDS = {};   // season → {team name → team id}
+let CUSTOM_ROWS = null;      // size → rows for the team + slice on screen
+let GAME_FILTER = null;      // LineupEngine.gameFilter for the team + slice
 
-// Each name in a lineup links to his page: the team's game file holds its roster.
+const $ = (id) => document.getElementById(id);
+const live = () => !!B;                                       // stints → ratings + shots
+const liveCustom = () => !!B && (B.payload.stride || 0) >= 17 && !!B.payload.games && !!CS?.ix?.ids;
+const scopeArg = () => (curScope === "split" ? GAME_FILTER : "all");
+
+// ── URL: team / season / picks, next to the Custom scope's own keys ────────
+const NAME_SEP = "~";
+function readPicks() {
+  const q = new URLSearchParams(location.search);
+  const list = (k) => (q.get(k) || "").split(NAME_SEP).filter(Boolean);
+  return { on: list("on"), off: list("off"), size: q.get("size") };
+}
+function writeUrl() {
+  const q = new URLSearchParams(location.search);
+  if (curSlug) q.set("team", curSlug);
+  if (SEASON && SEASON !== CUR_SEASON) q.set("season", SEASON); else q.delete("season");
+  onFloor.length ? q.set("on", onFloor.join(NAME_SEP)) : q.delete("on");
+  offFloor.length ? q.set("off", offFloor.join(NAME_SEP)) : q.delete("off");
+  curSize !== "1" ? q.set("size", curSize) : q.delete("size");
+  history.replaceState(null, "", `${location.pathname}?${q}`);
+}
+
+// ── loading ────────────────────────────────────────────────────────────────
 async function loadNameIds(season, team) {
   if (!TEAM_IDS[season]) {
     const stats = await loadJSON(`data/${season}/team-stats-all.json`);
@@ -229,144 +357,223 @@ async function loadNameIds(season, team) {
   const file = tid != null ? await loadJSON(`data/${season}/games/teams/${tid}.json`) : null;
   return Object.fromEntries(Object.entries(file?.roster ?? {}).map(([id, [name]]) => [name, Number(id)]));
 }
-const comboHtml = (combo) => (combo ?? "").split(", ")
-  .map(name => playerLink(NAME_IDS[name], name, SEASON, shortPlayerName(name))).join('<span class="combo-sep">, </span>');
-
+async function loadBuilder(team) {
+  const slug = BUILDER_INDEX?.slugs?.[team];
+  const key = `${SEASON}/${slug}`;
+  if (!slug) return null;
+  if (!(key in BUILDER)) {
+    const payload = await loadJSON(`data/${SEASON}/builder/${slug}.json`).catch(() => null);
+    BUILDER[key] = payload ? { payload, engine: LineupEngine.index(payload) } : null;
+  }
+  return BUILDER[key];
+}
 
 async function init() {
   const seasons = await loadJSON("data/seasons.json").catch(() => null);
-  const sSel = document.getElementById("season-sel");
-  const tSel = document.getElementById("team-sel");
-
+  const sSel = $("season-sel");
   if (seasons?.length) {
-    seasons.forEach(s => {
-      const o = document.createElement("option");
-      o.value = s; o.textContent = seasonLabel(s);
-      sSel.appendChild(o);
-    });
-    const wantedSeason = Number(new URLSearchParams(location.search).get("season"));
-    SEASON = seasons.includes(wantedSeason) ? wantedSeason : seasons[0];
+    sSel.innerHTML = seasons.map(s => `<option value="${s}">${seasonLabel(s)}</option>`).join("");
+    const wanted = Number(new URLSearchParams(location.search).get("season"));
+    SEASON = seasons.includes(wanted) ? wanted : seasons[0];
     CUR_SEASON = seasons[0];
   } else {
-    SEASON = new Date().getFullYear(); CUR_SEASON = SEASON;
+    SEASON = CUR_SEASON = new Date().getFullYear();
   }
   sSel.value = SEASON;
-  sSel.addEventListener("change", () => { SEASON = parseInt(sSel.value); CS.invalidate(); reload(); });
-  CS = CustomScope.create(document.getElementById("split-panel"), {
-    onChange: () => { if (curScope !== "split") return; CS.writeUrl(true); computeCustom(); render(); } });
-  const wantCustom = CS.readUrl();
-  tSel.addEventListener("change", () => loadTeam(tSel.value));
-  document.getElementById("min-poss").addEventListener("input", render);
-  document.getElementById("search").addEventListener("input", render);
+  sSel.addEventListener("change", () => { SEASON = +sSel.value; CS.invalidate(); clearPicks(); reload(); });
 
-  document.querySelectorAll("thead th[data-col]").forEach(th => {
-    th.addEventListener("click", () => {
-      const col = th.dataset.col;
-      sortDir = (sortCol === col)
-        ? (sortDir === "desc" ? "asc" : "desc")
-        : (th.dataset.dir || "desc");
-      sortCol = col;
-      updateSortHeaders();
-      render();
-    });
+  CS = CustomScope.create($("split-panel"), {
+    onChange: () => { if (curScope !== "split") return; CS.writeUrl(true); computeCustom(); renderAll(); } });
+  const wantCustom = CS.readUrl();
+  const picks = readPicks();
+
+  $("team-sel").addEventListener("change", e => { clearPicks(); loadTeam(e.target.value); });
+  $("min-poss").addEventListener("input", renderTable);
+  $("btn-all").onclick = () => setScope("all");
+  $("btn-split").onclick = () => setScope("split");
+  $("size-tabs").addEventListener("click", e => { const s = e.target.dataset?.size; if (s && !e.target.disabled) setSize(s); });
+  $("clear-btn").onclick = () => { clearPicks(); renderAll(); };
+  $("flip-btn").onclick = () => { [onFloor, offFloor] = [offFloor, onFloor]; fitSize(); renderAll(); };
+  $("side-own").onclick = () => setSide("own");
+  $("side-opp").onclick = () => setSide("opp");
+  ["drop-on", "drop-off", "pool"].forEach(bindDropZone);
+  document.querySelectorAll("#lu-table thead th[data-col]").forEach(th => th.addEventListener("click", () => {
+    const col = th.dataset.col;
+    sortDir = sortCol === col ? (sortDir === "desc" ? "asc" : "desc") : (th.dataset.dir || "desc");
+    sortCol = col; updateSortHeaders(); renderTable();
+  }));
+  $("lu-body").addEventListener("click", e => {
+    const tr = e.target.closest("tr[data-combo]");
+    if (tr) pickRow(tr.dataset.combo);
   });
 
+  BASELINES = await loadJSON("data/zone-baselines.json").catch(() => null);
   await reload();
-  if (wantCustom) await setScope("split");
+  if (picks.size && SIZES.includes(picks.size)) curSize = picks.size;
+  if (wantCustom) await setScope("split", true);
+  onFloor = picks.on.slice(0, 5); offFloor = picks.off;
+  fitSize(); renderAll();
 }
 
 async function reload() {
-  INDEX   = null;
-  curSlug = null;
-  curScope = "all";
-  markScope();
-
+  INDEX = null; curSlug = null; B = null;
+  curScope = "all"; markScope();
   INDEX = await loadJSON(`data/${SEASON}/lineup-index.json`);
+  BUILDER_INDEX = SEASON === CUR_SEASON
+    ? await loadJSON(`data/${SEASON}/lineup-builder-index.json`).catch(() => null) : null;
+  const tSel = $("team-sel");
   if (!INDEX?.teams?.length) {
-    document.getElementById("count-label").textContent = "Data not found for this season.";
-    document.getElementById("team-sel").innerHTML = "";
+    $("count-label").textContent = "Data not found for this season.";
+    tSel.innerHTML = ""; $("lu-body").innerHTML = ""; renderAll();
     return;
   }
-
-  const teams = INDEX.teams;
-  const tSel  = document.getElementById("team-sel");
-  tSel.innerHTML = teams.map(t => `<option value="${t}">${t}</option>`).join("");
+  tSel.innerHTML = INDEX.teams.map(t => `<option value="${escHtml(t)}">${escHtml(t)}</option>`).join("");
   const wanted = new URLSearchParams(location.search).get("team");
-  const defTeam = teams.find(t => INDEX.slugs[t] === wanted) || teams.find(t => t.includes("Arkansas")) || teams[0];
-  if (defTeam) tSel.value = defTeam;
+  tSel.value = INDEX.teams.find(t => INDEX.slugs[t] === wanted) || INDEX.teams.find(t => t.includes("Arkansas")) || INDEX.teams[0];
   tSel.disabled = false;
-
   await loadTeam(tSel.value);
 }
 
 async function loadTeam(team) {
-  if (!INDEX?.slugs) return;
-  const slug = INDEX.slugs[team];
+  const slug = INDEX?.slugs?.[team];
   if (!slug) return;
-  curSlug = slug;
-
-  const cacheKey = `${SEASON}/${slug}`;
-  if (!TEAM_DATA[cacheKey]) {
-    document.getElementById("count-label").textContent = "Loading…";
-    const data = await loadJSON(`data/${SEASON}/lineups/${slug}.json`);
-    if (!data) {
-      document.getElementById("count-label").textContent = "Team data not found.";
-      return;
-    }
-    TEAM_DATA[cacheKey] = data;
+  curTeam = team; curSlug = slug;
+  const key = `${SEASON}/${slug}`;
+  if (!TEAM_DATA[key]) {
+    $("count-label").textContent = "Loading…";
+    const [data, b] = await Promise.all([loadJSON(`data/${SEASON}/lineups/${slug}.json`), loadBuilder(team)]);
+    if (!data) { $("count-label").textContent = "Team data not found."; return; }
+    TEAM_DATA[key] = data;
   }
+  if (curSlug !== slug) return;                        // another team was picked meanwhile
+  B = await loadBuilder(team);
   NAME_IDS = {};
   if (curScope === "split") {
     if (await customReady()) computeCustom();
     else { curScope = "all"; markScope(); }
   }
-  render();
+  renderAll();
   const season = SEASON;
   const ids = await loadNameIds(season, team);
-  if (curSlug === slug && SEASON === season) { NAME_IDS = ids; render(); }
+  if (curSlug === slug && SEASON === season) { NAME_IDS = ids; renderTable(); }
 }
 
-function setSize(s) {
-  curSize = s;
-  sortCol = "Avg_Poss";
-  sortDir = "desc";
-  document.querySelectorAll(".size-tabs")[0].querySelectorAll("button")
-    .forEach((b,i) => b.classList.toggle("active", ["1","2","3","5"][i] === s));
-  updateSortHeaders();
-  render();
+// ── scope ──────────────────────────────────────────────────────────────────
+async function customReady() {
+  if (!curSlug) return false;
+  if (!CS_TEAMS) CS_TEAMS = (await loadJSON(`data/${SEASON}/team-stats-all.json`).catch(() => null))?.team_stats || [];
+  return !!(await CS.load(SEASON, CUR_SEASON, CS_TEAMS));
 }
-
+function computeCustom() {
+  CUSTOM_ROWS = {}; GAME_FILTER = null;
+  if (!liveCustom()) {
+    // Nightly tables only: whole-season All or Conference, nothing narrower.
+    const st = CS.state, data = TEAM_DATA[`${SEASON}/${curSlug}`];
+    const plain = !st.lastN && !st.venues && !st.quads && st.from === CS.def.from && st.to === CS.def.to;
+    const table = plain && st.type === "all" ? data?.overall : plain && st.type === "conf" ? data?.conf : null;
+    CUSTOM_ROWS = table || {};
+    CS.setNote(table ? "" : "This season only has All and Conference lineup tables.");
+    return;
+  }
+  const tid = B.payload.team_id;
+  const ids = CS.games().filter(r => r.tid === tid).map(r => CS.ix.ids[r.gi]);
+  GAME_FILTER = LineupEngine.gameFilter(B.engine, ids);
+  for (const size of SIZES) CUSTOM_ROWS[size] = LineupEngine.combos(B.engine, size, GAME_FILTER);
+  CS.setNote(`${CS.quadNote()}D-I opponents only.`);
+}
 function markScope() {
-  document.getElementById("btn-all").classList.toggle("active", curScope === "all");
-  document.getElementById("btn-split").classList.toggle("active", curScope === "split");
+  $("btn-all").classList.toggle("active", curScope === "all");
+  $("btn-split").classList.toggle("active", curScope === "split");
   CS?.show(curScope === "split");
   CS?.writeUrl(curScope === "split");
 }
-async function setScope(scope) {
+async function setScope(scope, quiet) {
   if (scope === curScope) return;
   if (scope === "split") {
-    if (!(await customReady())) {
-      alert("Custom scope isn't available for this season yet.");
-      return;
-    }
+    if (!(await customReady())) { alert("Custom scope isn't available for this season yet."); return; }
     curScope = scope; computeCustom();
-  } else curScope = scope;
+  } else { curScope = scope; GAME_FILTER = null; }
   markScope();
-  render();
+  if (!quiet) renderAll();
 }
 
-function getRows() {
-  if (!curSlug) return [];
-  const cacheKey = `${SEASON}/${curSlug}`;
-  const data  = TEAM_DATA[cacheKey];
+// ── size + picks ───────────────────────────────────────────────────────────
+function setSize(s) {
+  curSize = s; sortCol = "Avg_Poss"; sortDir = "desc";
+  updateSortHeaders(); renderAll();
+}
+// A 1-Man table can't hold a lineup with two players On: move up to the
+// smallest size that can, and grey out the sizes that can't.
+function fitSize() {
+  const need = Math.min(onFloor.length, 5);
+  if (+curSize < need) curSize = SIZES.find(s => +s >= need);
+}
+const clearPicks = () => { onFloor = []; offFloor = []; };
+function place(name, bucket) {
+  onFloor = onFloor.filter(x => x !== name);
+  offFloor = offFloor.filter(x => x !== name);
+  if (bucket === "on" && onFloor.length < 5) onFloor.push(name);
+  else if (bucket === "off") offFloor.push(name);
+  fitSize(); renderAll();
+}
+const bucketOf = (n) => onFloor.includes(n) ? "on" : offFloor.includes(n) ? "off" : "pool";
+function cycle(name) {
+  const b = bucketOf(name);
+  place(name, b === "pool" ? (onFloor.length < 5 ? "on" : "off") : b === "on" ? "off" : "pool");
+}
+// Clicking a row loads exactly that lineup; clicking it again clears it.
+function pickRow(combo) {
+  const names = combo.split(", ");
+  const same = !offFloor.length && names.length === onFloor.length && names.every(n => onFloor.includes(n));
+  onFloor = same ? [] : names; offFloor = [];
+  renderAll();
+}
+function setSide(side) {
+  curSide = side;
+  $("side-own").classList.toggle("active", side === "own");
+  $("side-opp").classList.toggle("active", side === "opp");
+  renderLive();
+}
+
+// ── data for the screen ────────────────────────────────────────────────────
+function baseRows(size) {
+  const data = TEAM_DATA[`${SEASON}/${curSlug}`];
   if (!data) return [];
-  const rows     = curScope === "split" ? (CUSTOM_ROWS?.[curSize] ?? []) : (data.overall?.[curSize] ?? []);
-  const minPoss  = parseFloat(document.getElementById("min-poss").value) || 0;
-  const q        = document.getElementById("search").value.toLowerCase().trim();
-  return [...rows].filter(r =>
-    (r.Avg_Poss ?? 0) >= minPoss &&
-    (!q || (r.Combo ?? "").toLowerCase().includes(q))
-  ).sort((a, b) => {
+  return (curScope === "split" ? CUSTOM_ROWS?.[size] : data.overall?.[size]) ?? [];
+}
+// Players and their minutes in the scope on screen: from the stints when we
+// have them, else from the 1-Man table. Same-name teammates are one entry, as
+// they are in the lineup tables.
+function pool() {
+  const mins = new Map();
+  if (B) {
+    const m = LineupEngine.minutes(B.engine, scopeArg());
+    B.payload.roster.forEach((p, i) => { if (m[i] > 0) mins.set(p.n, (mins.get(p.n) || 0) + m[i]); });
+  } else {
+    for (const r of baseRows("1")) if (r.Mins > 0) mins.set(r.Combo, r.Mins);
+  }
+  return mins;
+}
+// Roster indices for the engine; a shared name maps to whoever played more.
+function idxOf(names) {
+  const m = LineupEngine.minutes(B.engine, "all");
+  return names.map(n => {
+    let best = -1;
+    B.payload.roster.forEach((p, i) => { if (p.n === n && (best < 0 || m[i] > m[best])) best = i; });
+    return best;
+  }).filter(i => i >= 0);
+}
+function getRows() {
+  const minPoss = parseFloat($("min-poss").value) || 0;
+  return baseRows(curSize).filter(r => {
+    if ((r.Avg_Poss ?? 0) < minPoss) return false;
+    // On players only narrow the table while they don't fill a whole lineup;
+    // once they do (a clicked row), the row is highlighted instead.
+    const useOn = onFloor.length < +curSize;
+    if (!(useOn && onFloor.length) && !offFloor.length) return true;
+    const names = (r.Combo ?? "").split(", ");
+    return (!useOn || onFloor.every(n => names.includes(n))) && !offFloor.some(n => names.includes(n));
+  }).sort((a, b) => {
     const av = a[sortCol], bv = b[sortCol];
     if (av == null && bv == null) return 0;
     if (av == null) return 1;
@@ -376,19 +583,74 @@ function getRows() {
   });
 }
 
-function v(val, dec = 1) {
-  return val != null ? Number(val).toFixed(dec) : "—";
+// ── render ─────────────────────────────────────────────────────────────────
+function renderAll() {
+  document.querySelectorAll("#size-tabs button").forEach(b => {
+    b.classList.toggle("active", b.dataset.size === curSize);
+    b.disabled = +b.dataset.size < onFloor.length;
+  });
+  if (curSlug) writeUrl();
+  renderPicker(); renderTable(); renderLive();
 }
 
-function netClass(val) {
-  if (val == null) return "";
-  return val > 0 ? "good" : val < 0 ? "bad" : "";
+function chip(name, where, mins) {
+  const cls = where === "on" ? "in-on" : where === "off" ? "in-off" : "";
+  return `<span class="pp ${cls}" draggable="true" data-n="${escHtml(name)}" title="${escHtml(name)}">${escHtml(name)}` +
+         (mins != null ? `<span class="mins">${Math.round(mins)}m</span>` : "") + `</span>`;
+}
+function renderPicker() {
+  const mins = pool();
+  const order = [...mins.keys()].sort((a, b) => mins.get(b) - mins.get(a));
+  const available = order.filter(n => bucketOf(n) === "pool");
+  $("pool").innerHTML = available.length
+    ? available.map(n => chip(n, "pool", mins.get(n))).join("")
+    : `<span class="ph">${order.length || onFloor.length || offFloor.length
+        ? "Everyone is in a bucket." : curSlug ? "No games in this scope." : ""}</span>`;
+  $("chips-on").innerHTML = onFloor.map(n => chip(n, "on", mins.get(n))).join("") || `<span class="ph">Drag players here</span>`;
+  $("chips-off").innerHTML = offFloor.map(n => chip(n, "off", mins.get(n))).join("") || `<span class="ph">Drag players here</span>`;
+  document.querySelectorAll(".pp[data-n]").forEach(el => {
+    const n = el.dataset.n;
+    el.addEventListener("dragstart", e => {
+      e.dataTransfer.setData("text/plain", n); e.dataTransfer.effectAllowed = "move";
+      el.classList.add("dragging");
+    });
+    el.addEventListener("dragend", () => el.classList.remove("dragging"));
+    el.addEventListener("click", () => cycle(n));
+  });
+  $("flip-btn").disabled = !onFloor.length && !offFloor.length;
+  $("pick-lbl").textContent = (onFloor.length || offFloor.length) ? conditionText() : "Drag players into a bucket";
+}
+function conditionText() {
+  const parts = [];
+  if (onFloor.length)  parts.push(`${onFloor.join(" + ")} on`);
+  if (offFloor.length) parts.push(`${offFloor.join(" + ")} off`);
+  return parts.join(" · ");
+}
+function bindDropZone(id) {
+  const el = $(id);
+  el.addEventListener("dragover", e => { e.preventDefault(); el.classList.add("over"); });
+  el.addEventListener("dragleave", e => { if (!el.contains(e.relatedTarget)) el.classList.remove("over"); });
+  el.addEventListener("drop", e => {
+    e.preventDefault(); el.classList.remove("over");
+    const n = e.dataTransfer.getData("text/plain");
+    if (n) place(n, el.dataset.bucket);
+  });
 }
 
-function render() {
+const v = (val, dec = 1) => val != null ? Number(val).toFixed(dec) : "—";
+const netClass = (val) => val == null ? "" : val > 0 ? "good" : val < 0 ? "bad" : "";
+const comboHtml = (combo) => (combo ?? "").split(", ")
+  .map(name => playerLink(NAME_IDS[name], name, SEASON, shortPlayerName(name))).join('<span class="combo-sep">, </span>');
+const isPicked = (combo) => {
+  const names = combo.split(", ");
+  return !offFloor.length && names.length === onFloor.length && names.every(n => onFloor.includes(n));
+};
+function renderTable() {
+  if (!curSlug) return;
   const rows = getRows();
-  document.getElementById("count-label").textContent = `${rows.length} lineups`;
-  document.getElementById("lu-body").innerHTML = rows.map(r => `<tr>
+  $("count-label").textContent = `${rows.length} lineups`;
+  $("lu-table").classList.add("clickable");
+  $("lu-body").innerHTML = rows.length ? rows.map(r => `<tr data-combo="${escHtml(r.Combo)}"${isPicked(r.Combo) ? ' class="sel"' : ""}>
     <td class="combo" title="${escHtml(r.Combo)}">${comboHtml(r.Combo)}</td>
     <td class="num">${v(r.Avg_Poss, 0)}</td>
     <td class="num">${v(r.Mins, 0)}</td>
@@ -400,14 +662,76 @@ function render() {
     <td class="num">${v(r.REB_100)}</td>
     <td class="num">${v(r.STL_100)}</td>
     <td class="num">${v(r.BLK_100)}</td>
-  </tr>`).join("");
+  </tr>`).join("") : `<tr><td colspan="11" class="empty">No lineups match.</td></tr>`;
+  // Keep the highlighted row in view inside the table's own scroll box.
+  const sel = $("lu-body").querySelector("tr.sel"), wrap = document.querySelector(".tbl-wrap");
+  if (sel) {
+    const top = sel.offsetTop - wrap.querySelector("thead").offsetHeight;
+    if (top < wrap.scrollTop || sel.offsetTop + sel.offsetHeight > wrap.scrollTop + wrap.clientHeight)
+      wrap.scrollTop = Math.max(0, top - 40);
+  }
+}
+
+const signed = (x, d = 1) => x == null ? "—" : (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(d);
+const rate = (x, d = 1) => x == null ? "—" : x.toFixed(d);
+const pct = (x) => x == null ? "—" : (x * 100).toFixed(1) + "%";
+
+// Ratings + shots for the players picked, or the whole team with nobody picked.
+function renderLive() {
+  const show = live() && !!curSlug && (curScope === "all" || !!GAME_FILTER);
+  $("live-cards").hidden = !show;
+  $("live-shots").hidden = !show;
+  if (!show) return;
+  const picked = onFloor.length || offFloor.length;
+  const on = idxOf(onFloor), off = idxOf(offFloor);
+  const result = LineupEngine.filter(B.engine, on, off, scopeArg());
+  const r = result.ratings;
+  const who = picked ? conditionText() : curTeam;
+  $("who").innerHTML = escHtml(who) + (picked ? "" : ` <span>· whole team</span>`);
+
+  if (!r) {
+    $("cards").innerHTML = `<div class="rcard" style="grid-column:1/-1">
+      <div class="t">No possessions</div>
+      <div class="sub">No stints in this scope matched <strong>${escHtml(who)}</strong>.
+      Try a smaller combination.</div></div>`;
+    $("zone-chart").innerHTML = `<div class="empty">No shots for this filter.</div>`;
+    $("z-body").innerHTML = `<tr><td colspan="4" class="empty">No possessions for this filter.</td></tr>`;
+    $("chart-sub").textContent = who; $("tbl-sub").textContent = "";
+    return;
+  }
+  $("cards").innerHTML = `
+    <div class="rcard"><div class="t">Net rating</div>
+      <div class="big ${netClass(r.net)}">${signed(r.net)}</div>
+      <div class="sub">${Math.round(r.poss)} poss · ${Math.round(r.mins)} min</div></div>
+    <div class="rcard"><div class="t">Offense</div>
+      <div class="big">${rate(r.ortg)}</div><div class="sub">points per 100</div></div>
+    <div class="rcard"><div class="t">Defense</div>
+      <div class="big">${rate(r.drtg)}</div><div class="sub">points allowed per 100</div></div>
+    <div class="rcard"><div class="t">Pace</div>
+      <div class="big">${rate(r.pace)}</div><div class="sub">possessions per 40 min</div></div>`;
+
+  const zoneData = curSide === "own" ? result.ownZones : result.oppZones;
+  $("chart-title").textContent = curSide === "own" ? "How we shoot" : "How opponents shoot";
+  $("chart-sub").textContent = who;
+  if (zoneData.length) {
+    ZoneChart.render($("zone-chart"), zoneData, {
+      zones: BASELINES?.zones, baselines: BASELINES?.baselines, compact: true, minAtt: 5 });
+  } else {
+    $("zone-chart").innerHTML = `<div class="empty">No shots with coordinates for this filter.</div>`;
+  }
+  const rows = LineupEngine.buckets(zoneData);
+  const totalAtt = rows.reduce((s, b) => s + b.att, 0);
+  $("tbl-sub").textContent = curSide === "own"
+    ? `Our attempts with ${who}. Freq = share of our shots from that area.`
+    : `Opponent attempts with ${who}. Freq = share of their shots from that area.`;
+  $("z-body").innerHTML = rows.map(b => `<tr><td>${b.label}</td><td>${pct(b.pct)}</td>
+    <td>${b.att}</td><td>${pct(totalAtt ? b.att / totalAtt : null)}</td></tr>`).join("");
 }
 
 function updateSortHeaders() {
-  document.querySelectorAll("thead th").forEach(th => {
-    th.classList.remove("sort-asc","sort-desc");
-    if (th.dataset.col === sortCol)
-      th.classList.add(sortDir === "asc" ? "sort-asc" : "sort-desc");
+  document.querySelectorAll("#lu-table thead th").forEach(th => {
+    th.classList.remove("sort-asc", "sort-desc");
+    if (th.dataset.col === sortCol) th.classList.add(sortDir === "asc" ? "sort-asc" : "sort-desc");
   });
 }
 
