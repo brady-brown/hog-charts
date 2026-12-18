@@ -116,10 +116,6 @@
   </section>
 
   <section class="tp-panel" id="tp-lineups" hidden>
-    <div class="seg page-modes" id="tp-lineup-modes">
-      <button class="active" data-mode="stats">Lineup Stats</button>
-      <button data-mode="builder">Lineup Builder</button>
-    </div>
     <iframe class="tp-frame" id="tp-lineup-frame" title="Lineups"></iframe>
   </section>
 
@@ -316,21 +312,11 @@ async function loadRoster() {
 }
 
 // ── Lineups + Scout: the existing pages, embedded ─────────────────────────
-let lineupMode = "stats";
 function loadLineups() {
   const frame = document.getElementById("tp-lineup-frame");
-  const builder = lineupMode === "builder";
-  document.querySelectorAll("#tp-lineup-modes button").forEach(b => {
-    b.classList.toggle("active", b.dataset.mode === lineupMode);
-    if (b.dataset.mode === "builder") b.disabled = SEASON !== CUR_SEASON;   // builder: live season only
-  });
   autoHeight(frame);
-  frame.src = `${builder ? "lineup-builder" : "lineup-stats"}.html?embed=1&team=${slugify(TEAM.team)}&season=${SEASON}`;
+  frame.src = `lineup-stats.html?embed=1&team=${slugify(TEAM.team)}&season=${SEASON}`;
 }
-document.getElementById("tp-lineup-modes").addEventListener("click", e => {
-  const mode = e.target.dataset?.mode;
-  if (mode && mode !== lineupMode && !e.target.disabled) { lineupMode = mode; loadLineups(); }
-});
 
 function loadScout() {
   const frame = document.getElementById("tp-scout-frame");
