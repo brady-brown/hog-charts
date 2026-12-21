@@ -52,7 +52,7 @@ def _team_color(series):
     return values.mode().iloc[0] if not values.empty else None
 
 
-def write_game_logs(player_box, season_dir, neutral_ids=frozenset()):
+def write_game_logs(player_box, season_dir, neutral_ids=frozenset(), starts=None):
     """Rebuild season_dir/games/teams/ from one season's player box scores.
 
     neutral_ids: game_ids at a neutral site (hoglib.scopes.neutral_game_ids). Those
@@ -107,7 +107,7 @@ def write_game_logs(player_box, season_dir, neutral_ids=frozenset()):
         games_written += len(games)
     print(f"  games/teams/{{team_id}}.json  {box['team_id'].nunique():,} teams, "
           f"{games_written // 2:,} games")
-    write_game_index(season_dir)
+    write_game_index(season_dir, starts)
 
 
 def mark_neutral_games(season_dir, neutral_ids):
@@ -129,12 +129,20 @@ def mark_neutral_games(season_dir, neutral_ids):
     return marked // 2
 
 
-def write_game_index(season_dir):
+def start_times(schedule):
+    """{game_id: tip time, ISO with offset} from a season schedule, for the index."""
+    s = schedule.dropna(subset=["game_id"])
+    return {int(g): str(t).replace(" ", "T") for g, t in zip(s["game_id"], s["game_date_time"])
+            if t is not None and not pd.isna(t) and str(t)}
+
+
+def write_game_index(season_dir, starts=None):
     """season_dir/games/index.json — one row per game, for the Games scoreboard.
 
     Built from the team files just written (so it also works on a frozen past
     season without its box scores). Each game appears once, away team first:
-      games: [[game_id, date, away_id, away_pts, home_id, home_pts, away_top, home_top]]
+      games: [[game_id, date, away_id, away_pts, home_id, home_pts, away_top, home_top, start]]
+      start = tip time, ISO with offset, from `starts` ({game_id: iso}); null when unknown
       teams: {team_id: [name, short]}   short = school only ("Duke"), from the
                                          opponents' "o" fields; falls back to name
     *_top is that team's leading scorer as [name, pts], or null when the team has
@@ -170,7 +178,8 @@ def write_game_index(season_dir):
         for side in (away, home):
             if side["tid"] not in names and side.get("name"):
                 names[side["tid"]] = side["name"]
-        rows.append([game_id, e["d"], away["tid"], away["pts"], home["tid"], home["pts"], away["top"], home["top"]])
+        rows.append([game_id, e["d"], away["tid"], away["pts"], home["tid"], home["pts"], away["top"], home["top"],
+                     (starts or {}).get(int(game_id))])
     rows.sort(key=lambda r: (r[1], r[0]))
     with open(os.path.join(season_dir, "games", "index.json"), "w") as index_file:
         index_file.write(json.dumps(sanitize_for_json({"teams": {str(k): [v, short.get(k, v)] for k, v in names.items()},
