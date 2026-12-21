@@ -247,7 +247,10 @@ const FOOTER_LINES = [
 ];
 // Social accounts: shown as icons at the right end of the nav (buildSocialNav)
 // and as text links in the footer.
-const SOCIAL_LINKS = [];
+const SOCIAL_LINKS = [
+  { href: "https://www.instagram.com/hogcharts/", label: "Instagram", cls: "ig",
+    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/><circle cx="12" cy="12" r="4.3"/><circle cx="17.6" cy="6.4" r="1.2" fill="currentColor" stroke="none"/></svg>` },
+];
 const FOOTER_LINKS = [
   { href: "glossary.html", label: "Glossary" },
   ...SOCIAL_LINKS.map(s => ({ href: s.href, label: s.label, external: true })),
