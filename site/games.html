@@ -43,6 +43,10 @@
     /* scoreboard cards */
     .gs-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(270px, 1fr)); gap:12px; }
     .gs-grid + .gs-grid { margin-top:12px; }
+    .gs-sec + .gs-sec { margin-top:26px; }
+    .gs-sec h3 { display:flex; align-items:center; gap:8px; margin:0 0 12px; font-size:1.05rem; font-weight:800; }
+    .gs-count { font-size:.72rem; font-weight:700; color:var(--muted); background:var(--card2);
+      border:1px solid var(--line); border-radius:999px; padding:1px 8px; }
     .gs-card { display:block; background:var(--card); border:1px solid var(--line); border-radius:14px;
       padding:12px 14px 10px; color:var(--ink); text-decoration:none; transition:border-color .12s, transform .12s; }
     .gs-card:hover { border-color:var(--hover); transform:translateY(-1px); }
@@ -263,8 +267,8 @@ async function load() {
              lgDef: leagueDef(predictor.teams) };
   }
 
-  GAMES = (index?.games ?? []).map(([g, d, at, ap, ht, hp, atop, htop]) =>
-    ({ g, d, away: { tid: at, pts: ap, top: atop }, home: { tid: ht, pts: hp, top: htop } }));
+  GAMES = (index?.games ?? []).map(([g, d, at, ap, ht, hp, atop, htop, start]) =>
+    ({ g, d, start, away: { tid: at, pts: ap, top: atop }, home: { tid: ht, pts: hp, top: htop } }));
   const finals = new Set(GAMES.map((g) => g.g));
   UPCOMING = (upcoming?.games ?? []).filter((r) => !finals.has(r[0])).map(
     ([g, d, start, at, ht, neutral, tbd, tv, venue, provider, details, homeSpread, ou]) =>
@@ -304,6 +308,15 @@ function startText(gm) {
   if (gm.tbd || !gm.start) return "TBD";
   return gameTime(gm.start);
 }
+
+// Power conferences: the four football-power leagues plus the Big East, and the
+// Pac-12 through 2023-24, its last season before the breakup.
+const powerConfs = () => new Set(["ACC", "Big Ten", "Big 12", "SEC", "Big East",
+                                  ...(SEASON <= 2024 ? ["Pac-12"] : [])]);
+const isPower = (gm, confs) => [gm.away.tid, gm.home.tid].some((tid) => confs.has(team(tid).conf));
+// Tip time order; games without a time (TBD) go last, then by game id.
+const byStart = (a, b) => (a.start && !a.tbd ? Date.parse(a.start) : Infinity)
+  - (b.start && !b.tbd ? Date.parse(b.start) : Infinity) || a.g - b.g;
 
 function matchesConf(gm) {
   if (!CONF) return true;
@@ -366,12 +379,15 @@ function renderList() {
   $("gs-list").hidden = false;
   document.title = "Games | cbbstats";
   renderStrip();
-  const upcoming = UPCOMING.filter((g) => g.d === DATE && matchesConf(g));
-  const finals = GAMES.filter((g) => g.d === DATE && matchesConf(g));
+  const day = [...GAMES, ...UPCOMING].filter((g) => g.d === DATE && matchesConf(g)).sort(byStart);
+  const confs = powerConfs();
+  const section = (title, games) => !games.length ? "" : `<section class="gs-sec">
+      <h3>${title} <span class="gs-count">${games.length}</span></h3>
+      <div class="gs-grid">${games.map((g) => g.upcoming ? upcomingCard(g) : finalCard(g)).join("")}</div></section>`;
   $("gs-cards").innerHTML =
-    (upcoming.length ? `<div class="gs-grid">${upcoming.map(upcomingCard).join("")}</div>` : "") +
-    (finals.length ? `<div class="gs-grid">${finals.map(finalCard).join("")}</div>` : "");
-  setStatus(upcoming.length || finals.length ? "" : "No games.");
+    section("Power Five Games", day.filter((g) => isPower(g, confs))) +
+    section("Other Games", day.filter((g) => !isPower(g, confs)));
+  setStatus(day.length ? "" : "No games.");
 }
 
 // ── shared game-view pieces ───────────────────────────────────────────────
