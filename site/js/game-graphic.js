@@ -273,7 +273,7 @@
 
     ctx.textAlign = "right";
     ctx.fillStyle = P.ink; ctx.font = "800 28px Inter";
-    const handle = "cbbstats";
+    const handle = "mbbstats";
     ctx.fillText(handle, W - PAD, fy);
     const handleW = ctx.measureText(handle).width;
     if (brand) drawContain(ctx, brand, W - PAD - handleW - 56, fy - 36, 46);

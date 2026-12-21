@@ -1,9 +1,9 @@
 """
-build_site.py — Export artifacts to static JSON files for cbbstats.
+build_site.py — Export artifacts to static JSON files for mbbstats.
 
 WHY THIS FILE EXISTS
 --------------------
-The cbbstats site is a collection of static HTML/JS pages that load all data
+The mbbstats site is a collection of static HTML/JS pages that load all data
 via JavaScript fetch() calls.  This script reads the parquet/CSV artifacts
 produced by build_artifacts.py, build_player_stats.py, build_lineups.py, and
 build_onoff_rapm.py, and writes compact JSON files the browser can consume

@@ -1,1 +1,1 @@
-Sitemap: https://cbbstats.org/sitemap.xml
+Sitemap: https://mbbstats.com/sitemap.xml
