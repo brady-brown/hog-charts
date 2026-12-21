@@ -3,18 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Player | Hog Charts</title>
+  <title>Player | mbbstats</title>
   <meta name="description" content="Free and accessible college basketball analytics">
-  <meta property="og:site_name" content="Hog Charts">
+  <meta property="og:site_name" content="mbbstats">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Player | Hog Charts">
+  <meta property="og:title" content="Player | mbbstats">
   <meta property="og:description" content="Free and accessible college basketball analytics">
-  <meta property="og:image" content="https://hogcharts.org/img/logo.png">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="https://mbbstats.com/img/og.jpg">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="css/style.css">
-  <link rel="icon" type="image/png" href="img/logo.png">
-  <meta name="theme-color" content="#0E1320">
-  <link rel="apple-touch-icon" href="img/logo.png">
+  <link rel="icon" type="image/png" href="img/favicon.png">
+  <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+  <meta name="theme-color" content="#F6F7FA">
   <style>
     .pp-bar { display:flex; justify-content:flex-end; max-width:900px; margin:6px auto 14px; }
     .pp-bar .form-group { margin:0; width:180px; flex:0 0 auto; }
@@ -26,7 +26,7 @@
 <body>
 
 <nav>
-  <a href="index.html" class="nav-brand"><img src="img/logo.png" alt="Hog Charts logo">Hog Charts</a>
+  <a href="index.html" class="nav-brand"><img src="img/logo.png" alt="mbbstats logo">mbbstats</a>
 </nav>
 
 <div class="container">
@@ -74,7 +74,7 @@ async function show(season) {
   const row = await seasonRow(season);
   if (!row) { status.textContent = "No stats for this player in that season."; return; }
   status.textContent = "";
-  document.title = `${row.n} | Hog Charts`;
+  document.title = `${row.n} | mbbstats`;
   await PlayerCard.open(row, {
     season, curSeason: CUR_SEASON, hasOnOff: row.on_off != null,
     inline: document.getElementById("pp-slot"), tab: TAB,

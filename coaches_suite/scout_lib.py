@@ -1,7 +1,7 @@
 """
 scout_lib.py — Coaches Suite scouting engine (shared by scout.ipynb).
 
-Pure functions that turn the raw Hog Charts data files into the four scouting
+Pure functions that turn the raw mbbstats data files into the four scouting
 views for a single opponent:
 
     1. Three-Point Threat Board  — who is a real threat from deep, in coach language

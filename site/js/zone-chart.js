@@ -141,7 +141,7 @@ const ZoneChart = (function () {
   };
 
   function courtLines() {
-    const s = "rgba(255,255,255,0.16)", w = 1.2;
+    const s = "rgba(17,24,39,0.22)", w = 1.2;
     const tm = Math.atan2(Y_MEET, CORNER) * 180 / Math.PI;
     const a = polar(R_3, tm), b = polar(R_3, 180 - tm);
     return [
@@ -167,7 +167,7 @@ const ZoneChart = (function () {
     let polys = "", labels = "";
     for (const [name, fn] of Object.entries(ZGEO)) {
       const z = stat[name], base = baselineFor(name, zones, baselines);
-      let fill = "#161b27", low = false, stroke = "rgba(11,14,20,0.9)", sw = 1.4;
+      let fill = "#E7EAF0", low = false, stroke = "#FFFFFF", sw = 1.4;
       if (z && z.a > 0) {
         if (z.a < minAtt) { fill = "url(#zhatch)"; low = true; stroke = colorRel(z.pct, base); sw = 2; }
         else fill = colorRel(z.pct, base);
@@ -175,7 +175,7 @@ const ZoneChart = (function () {
       polys += `<path class="zone-poly" d="${fn()}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" data-zone="${name}"></path>`;
       if (z && z.a > 0) {
         const lp = LABEL[name];
-        let col = "#fff";
+        let col = "#15181f";
         if (!low) { const mm = fill.match(/\d+/g); if (mm) col = ((0.299 * mm[0] + 0.587 * mm[1] + 0.114 * mm[2]) / 255) > 0.6 ? "#15181f" : "#fff"; }
         labels += `<text x="${cx(-lp[0]).toFixed(2)}" y="${cy(lp[1]).toFixed(2)}" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="700" fill="${col}" pointer-events="none">${(z.pct * 100).toFixed(0)}%</text>`;
       }
@@ -191,9 +191,9 @@ const ZoneChart = (function () {
         <div class="zone-area">
           <svg viewBox="0 0 ${VB_W} ${VB_H}" xmlns="${NS}">
             <defs><pattern id="zhatch" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)">
-              <rect width="7" height="7" fill="#1c2230"/><line x1="0" y1="0" x2="0" y2="7" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
+              <rect width="7" height="7" fill="#E7EAF0"/><line x1="0" y1="0" x2="0" y2="7" stroke="rgba(17,24,39,0.18)" stroke-width="2"/>
             </pattern></defs>
-            <rect x="0" y="0" width="${VB_W}" height="${VB_H}" fill="#0B0E14"/>
+            <rect x="0" y="0" width="${VB_W}" height="${VB_H}" fill="#F4F5F8"/>
             <g transform="translate(${VB_W},0) scale(-1,1)">${polys}${courtLines()}</g>${labels}
           </svg>
           <div class="zone-tip"></div>

@@ -3,18 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Team Stats | Hog Charts</title>
+  <title>Team Stats | mbbstats</title>
   <meta name="description" content="Free and accessible college basketball analytics">
-  <meta property="og:site_name" content="Hog Charts">
+  <meta property="og:site_name" content="mbbstats">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Team Stats | Hog Charts">
+  <meta property="og:title" content="Team Stats | mbbstats">
   <meta property="og:description" content="Free and accessible college basketball analytics">
-  <meta property="og:image" content="https://hogcharts.org/img/logo.png">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="https://mbbstats.com/img/og.jpg">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="css/style.css">
-  <link rel="icon" type="image/png" href="img/logo.png">
-  <meta name="theme-color" content="#0E1320">
-  <link rel="apple-touch-icon" href="img/logo.png">
+  <link rel="icon" type="image/png" href="img/favicon.png">
+  <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+  <meta name="theme-color" content="#F6F7FA">
   <style>
     .tbl-wrap { overflow-x: auto; border-radius: 14px; border: 1px solid var(--line); }
     /* Mobile: pin rank + logo + team to the left while stats scroll. */
@@ -45,7 +45,7 @@
     thead th.sort-desc::after { content: " ↓"; color: var(--t1); }
     thead tr.grp-row th { height: 22px; box-sizing: border-box; padding: 3px 10px; font-size: .62rem; cursor: default; }
     thead tr.col-hdr-row th { top: 22px; }
-    tbody tr { border-bottom: 1px solid #1a2235; cursor: pointer; }
+    tbody tr { border-bottom: 1px solid var(--line2); cursor: pointer; }
     tbody tr:last-child { border-bottom: none; }
     tbody tr:hover { background: var(--card2); }
     tbody td { padding: 7px 10px; vertical-align: middle; }
@@ -98,7 +98,7 @@
     /* ── team card modal (mirrors player-stats) ─────────────────────────── */
     .pc-overlay {
       display: none; position: fixed; inset: 0; z-index: 200;
-      background: rgba(0,0,0,.72); backdrop-filter: blur(4px);
+      background: rgba(15,23,42,.45); backdrop-filter: blur(4px);
       align-items: center; justify-content: center;
     }
     .pc-overlay.open { display: flex; }
@@ -131,7 +131,7 @@
     .pc-stat-col { display: flex; flex-direction: column; gap: 4px; }
     .pc-stat-col:first-child { padding-right: 20px; border-right: 1px solid var(--line); }
     .pc-stat-col:last-child  { padding-left: 20px; }
-    .pc-stat-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 1px solid #1a2235; }
+    .pc-stat-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--line2); }
     .pc-stat-row:last-child { border-bottom: none; }
     .pc-stat-lbl { font-size: .8rem; color: var(--muted); }
     .pc-stat-val { font-size: .95rem; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -145,7 +145,7 @@
 <body>
 
 <nav>
-  <a href="index.html" class="nav-brand"><img src="img/logo.png" alt="Hog Charts logo">Hog Charts</a>
+  <a href="index.html" class="nav-brand"><img src="img/logo.png" alt="mbbstats logo">mbbstats</a>
 </nav>
 
 <div class="container">
@@ -207,6 +207,7 @@
       <button class="active" id="grp-ratings"  onclick="setGroup('ratings')">Ratings</button>
       <button id="grp-box"      onclick="setGroup('box')">Box Score</button>
       <button id="grp-advanced" onclick="setGroup('advanced')">Advanced</button>
+      <button id="grp-resume"   onclick="setGroup('resume')">Résumé</button>
       </div>
     </div>
     <div class="ctl-group"><span class="ctl-label">Scope</span>
@@ -244,7 +245,7 @@
 
   <p class="caption" id="footer-cap" style="margin-top:10px"></p>
   <hr>
-  <p class="caption">Built by Brady Brown &amp; Wyatt Thompson. Follow <a href="https://www.instagram.com/hogcharts/" target="_blank" rel="noopener">@hogcharts</a> on Instagram.</p>
+  <p class="caption">Built by Brady Brown &amp; Wyatt Thompson.</p>
 
 </div>
 
@@ -309,6 +310,7 @@
 <script src="js/common.js"></script>
 <script src="js/percentile.js"></script>
 <script src="js/split-engine.js"></script>
+<script src="js/resume.js"></script>
 <script src="js/custom-scope.js"></script>
 <script src="js/court.js"></script>
 <script src="js/zone-chart.js"></script>
@@ -357,6 +359,18 @@ const COL_GROUPS = {
     { key:"opp_tovp", label:"D TOV%", dir:"desc", dec:1, grp:"def", tip:"Opponent turnover rate forced per 100 possessions. Higher is better." },
     { key:"drbp",     label:"DRB%",   dir:"desc", dec:1, grp:"def", tip:"Defensive rebound rate: DRB / (DRB + opponent ORB)." },
   ],
+  // Filled by attachResume() from the season's games (js/resume.js). `rec` columns
+  // show a W–L record and sort on wins, then fewest losses.
+  resume: [
+    { key:"net_rank", label:"NET",  dir:"asc",  dec:0, liveOnly:true, tip:"NCAA NET ranking." },
+    { key:"q1",    label:"Q1",   dir:"desc", rec:true, sep:true, tip:"Quad 1 record: home vs. 1–30, neutral vs. 1–50, away vs. 1–75." },
+    { key:"q2",    label:"Q2",   dir:"desc", rec:true, tip:"Quad 2 record: home vs. 31–75, neutral vs. 51–100, away vs. 76–135." },
+    { key:"q3",    label:"Q3",   dir:"desc", rec:true, tip:"Quad 3 record: home vs. 76–160, neutral vs. 101–200, away vs. 136–240." },
+    { key:"q4",    label:"Q4",   dir:"desc", rec:true, tip:"Quad 4 record: home vs. 161+, neutral vs. 201+, away vs. 241+." },
+    { key:"rec_h", label:"Home",    dir:"desc", rec:true, sep:true, tip:"Home record." },
+    { key:"rec_a", label:"Away",    dir:"desc", rec:true, tip:"Away record." },
+    { key:"rec_n", label:"Neutral", dir:"desc", rec:true, tip:"Neutral-site record." },
+  ],
 };
 
 const SCOPES = ["all", "split"];   // the Scope switch: the nightly All-games table, or Custom (split engine)
@@ -393,7 +407,8 @@ let handlersBound = false;
 // Identity columns always shown before the active stat group.
 const IDENTITY = ["rank", "logo", "team", "conf", "record"];
 
-function activeCols() { return COL_GROUPS[colGroup]; }
+// NET exists for the live season only.
+function activeCols() { return COL_GROUPS[colGroup].filter(c => !c.liveOnly || SEASON === CUR_SEASON); }
 function colByKey(k) {
   for (const g of Object.values(COL_GROUPS)) { const c = g.find(x=>x.key===k); if (c) return c; }
   return null;
@@ -451,9 +466,30 @@ async function loadScope(scope) {
   return TS[scope];
 }
 
+// ── Résumé columns (js/resume.js), computed when the group is open ──────────
+// All games: D-I games through Selection Sunday. Custom: the filtered games.
+async function attachResume(rows) {
+  const base = await loadScope("all");
+  if (!(await CS.load(SEASON, CUR_SEASON, base))) return;
+  const games = curScope === "split" ? CS.games()
+    : SplitEngine.games(CS.ix, { to: Resume.selectionSunday(SEASON) });
+  const resumes = Resume.build(games, CS.ix, CS.net);
+  for (const r of rows) {
+    const t = resumes.get(r.team_id);
+    r.net_rank = SEASON === CUR_SEASON ? CS.net[r.team_id] ?? null : null;
+    const recs = { q1: t?.q[0], q2: t?.q[1], q3: t?.q[2], q4: t?.q[3], rec_h: t?.H, rec_a: t?.A, rec_n: t?.N };
+    for (const [key, rec] of Object.entries(recs)) {
+      r[key] = rec ? rec[0] - rec[1] / 100 : null;
+      r[key + "_txt"] = rec ? `${rec[0]}–${rec[1]}` : null;
+    }
+  }
+  delete PCT_SORTED[curScope];
+}
+
 async function reload() {
   document.getElementById("count-label").textContent = "Loading…";
   allRows = await loadScope(curScope);
+  if (colGroup === "resume" && allRows.length) await attachResume(allRows);
   // Same rule as hoglib.season.scaled_min_games, so early-season tables aren't blank.
   const mostGames = allRows.reduce((most, r) => Math.max(most, r.games || 0), 0);
   const gameCounts = allRows.map(r => r.games || 0).sort((a, b) => a - b);
@@ -581,9 +617,10 @@ function showScope(scope) {
   CS.writeUrl(scope === "split");
 }
 
-function setGroup(g) {
+async function setGroup(g) {
+  if (g === "resume") await attachResume(allRows);
   colGroup = g;
-  ["ratings","box","advanced"].forEach(x =>
+  ["ratings","box","advanced","resume"].forEach(x =>
     document.getElementById("grp-"+x).classList.toggle("active", x===g));
   // Keep sort if the column is still visible; else default to the group's first col.
   if (!activeCols().some(c=>c.key===sortCol) && !IDENTITY.includes(sortCol)) {
@@ -591,6 +628,7 @@ function setGroup(g) {
   }
   buildHead();
   render();
+  buildFooter();
 }
 
 const GRP_LABEL = { adj: "Schedule Adjusted", raw: "No Adjustment", off: "Offense", def: "Defense" };
@@ -754,6 +792,7 @@ function sorted(rows) {
 function fmtCol(r, c) {
   const v = r[c.key];
   if (v == null) return "—";
+  if (c.rec)    return r[c.key + "_txt"];
   if (c.pct)    return (v*100).toFixed(c.dec ?? 1);
   if (c.signed) return (v>=0?"+":"−") + Math.abs(v).toFixed(c.dec ?? 1);
   return v.toFixed(c.dec ?? 1);
@@ -791,7 +830,7 @@ function setDisplay(mode) {
 }
 
 function cellHTML(r, c) {
-  if (displayMode === "pct") {
+  if (displayMode === "pct" && !c.rec) {
     const pr = pctRank(c.key, r[c.key], c.dir === "desc");
     if (pr == null) return `<td class="num ${c.sep?'grp-sep':''}">—</td>`;
     const { bg, fg } = pctColor(pr);
@@ -828,6 +867,13 @@ function render() {
 
 function buildFooter() {
   if (!META) return;
+  if (colGroup === "resume") {
+    document.getElementById("footer-cap").textContent =
+      `Built ${META.built_at?.slice(0,10)} · ${META.season} season · ${allRows.length} teams. `
+      + `D-I opponents only. Quadrants use ${CS.netFrom}.`
+      + (curScope === "split" ? "" : " Games through Selection Sunday.");
+    return;
+  }
   document.getElementById("footer-cap").textContent =
     `Built ${META.built_at?.slice(0,10)} · ${META.season} season · ${allRows.length} teams. `
     + (curScope === "split" ? `Custom-scope ratings rate each opponent at its full-season level; `
@@ -838,7 +884,7 @@ function buildFooter() {
 // ── Shot chart helpers ───────────────────────────────────────────────────────
 // Court geometry (X_RANGE/Y_RANGE, courtTraces, shotsXY, densityTraces) comes
 // from js/court.js, loaded before this script.
-const SC_LAYOUT={paper_bgcolor:"#0B0E14",plot_bgcolor:"#0B0E14",height:400,margin:{l:10,r:10,t:10,b:10},showlegend:false,dragmode:false,
+const SC_LAYOUT={paper_bgcolor:"#FFFFFF",plot_bgcolor:"#F4F5F8",height:400,margin:{l:10,r:10,t:10,b:10},showlegend:false,dragmode:false,
   xaxis:{range:X_RANGE,visible:false,scaleanchor:"y",scaleratio:1,constrain:"domain"},yaxis:{range:Y_RANGE,visible:false,constrain:"domain"}};
 const SC_CFG={displaylogo:false,staticPlot:true};
 let PZB=null;

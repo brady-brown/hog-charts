@@ -145,7 +145,7 @@ def main():
     df = load()
     logged = len(df)
     graded = df.dropna(subset=["model_spread", "close_spread", "home_pts", "away_pts"]).copy()
-    print(f"Hog Charts model vs. the line — {SEASON} season")
+    print(f"mbbstats model vs. the line — {SEASON} season")
     print(f"{logged:,} games logged · {len(graded):,} graded (model + closing line + final)")
     if graded.empty:
         print("\nNothing graded yet: games need a pre-game model capture, a final, and a closing line.")

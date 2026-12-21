@@ -3,18 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Shot Charts | Hog Charts</title>
+  <title>Shot Charts | mbbstats</title>
   <meta name="description" content="Free and accessible college basketball analytics">
-  <meta property="og:site_name" content="Hog Charts">
+  <meta property="og:site_name" content="mbbstats">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Shot Charts | Hog Charts">
+  <meta property="og:title" content="Shot Charts | mbbstats">
   <meta property="og:description" content="Free and accessible college basketball analytics">
-  <meta property="og:image" content="https://hogcharts.org/img/logo.png">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="https://mbbstats.com/img/og.jpg">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="css/style.css">
-  <link rel="icon" type="image/png" href="img/logo.png">
-  <meta name="theme-color" content="#0E1320">
-  <link rel="apple-touch-icon" href="img/logo.png">
+  <link rel="icon" type="image/png" href="img/favicon.png">
+  <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+  <meta name="theme-color" content="#F6F7FA">
   <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
   <style>
     /* ── tabs ───────────────────────────────────────────────────────────── */
@@ -69,7 +69,7 @@
 <body>
 
 <nav>
-  <a href="index.html" class="nav-brand"><img src="img/logo.png" alt="Hog Charts logo">Hog Charts</a>
+  <a href="index.html" class="nav-brand"><img src="img/logo.png" alt="mbbstats logo">mbbstats</a>
 </nav>
 
 <div class="container">
@@ -154,7 +154,7 @@
   </div><!-- /sec-player -->
 
   <hr>
-  <p class="caption">Built by Brady Brown &amp; Wyatt Thompson. Follow <a href="https://www.instagram.com/hogcharts/" target="_blank" rel="noopener">@hogcharts</a> on Instagram.</p>
+  <p class="caption">Built by Brady Brown &amp; Wyatt Thompson.</p>
 
 </div><!-- /container -->
 
@@ -167,15 +167,15 @@
 // ═══════════════════════════════════════════════════════════════════════════
 // Court geometry (X_RANGE/Y_RANGE, courtTraces, shotsXY, densityTraces) comes
 // from js/court.js, loaded before this script.
-const MAKE_C   = "#22C55E";
-const MISS_C   = "#EF4444";
+const MAKE_C   = "#16A34A";
+const MISS_C   = "#DC2626";
 
 const THREE_ZONE_SET = new Set([
   "3PT - Right","3PT - Right Center","3PT - Center","3PT - Left Center","3PT - Left"
 ]);
 
 const BASE_LAYOUT = {
-  paper_bgcolor:"#0B0E14", plot_bgcolor:"#0B0E14",
+  paper_bgcolor:"#FFFFFF", plot_bgcolor:"#F4F5F8",
   height:480, margin:{l:10,r:10,t:68,b:10},
   showlegend:false, dragmode:false,
   xaxis:{range:X_RANGE, visible:false, scaleanchor:"y", scaleratio:1, constrain:"domain"},
@@ -185,9 +185,9 @@ const CFG = {displaylogo:false, scrollZoom:false, responsive:true, displayModeBa
 
 function titleLayout(title, sub) {
   return {
-    text: `<b>${title}</b><br><span style="font-size:12px;color:#9AA4B2">${sub}</span>`,
+    text: `<b>${title}</b><br><span style="font-size:12px;color:#4B5563">${sub}</span>`,
     x:0.5, xanchor:"center", y:0.97,
-    font:{color:"#E6E9EF", size:17},
+    font:{color:"#111827", size:17},
   };
 }
 
@@ -239,7 +239,7 @@ function renderDensity(divId, mx, my, hx, hy, title, subtitle) {
   const pct   = total>0 ? (makes/total*100).toFixed(0)+"%" : "—";
   const densityLayout = {
     ...BASE_LAYOUT,
-    paper_bgcolor:"#0B0E14",
+    paper_bgcolor:"#FFFFFF",
     plot_bgcolor:"#F0E8D5",
     title:titleLayout(title, `${subtitle}  ·  ${makes}/${total} FG (${pct})`),
   };
@@ -267,7 +267,7 @@ function renderScatter(divId, mx, my, hx, hy, title, subtitle) {
   Plotly.react(divId, traces,
     {...BASE_LAYOUT, showlegend:true,
      legend:{orientation:"h",x:0.5,xanchor:"center",y:0.02,
-             bgcolor:"rgba(17,21,31,0.7)",font:{color:"#E6E9EF"}},
+             bgcolor:"rgba(255,255,255,0.85)",font:{color:"#111827"}},
      title:titleLayout(title, subtitle)}, CFG);
 }
 

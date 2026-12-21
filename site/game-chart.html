@@ -3,18 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Game Chart | Hog Charts</title>
+  <title>Game Chart | mbbstats</title>
   <meta name="description" content="Free and accessible college basketball analytics">
-  <meta property="og:site_name" content="Hog Charts">
+  <meta property="og:site_name" content="mbbstats">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Game Chart | Hog Charts">
+  <meta property="og:title" content="Game Chart | mbbstats">
   <meta property="og:description" content="Free and accessible college basketball analytics">
-  <meta property="og:image" content="https://hogcharts.org/img/logo.png">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="https://mbbstats.com/img/og.jpg">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="css/style.css">
-  <link rel="icon" type="image/png" href="img/logo.png">
-  <meta name="theme-color" content="#0E1320">
-  <link rel="apple-touch-icon" href="img/logo.png">
+  <link rel="icon" type="image/png" href="img/favicon.png">
+  <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+  <meta name="theme-color" content="#F6F7FA">
   <style>
     .gc-wrap { max-width:640px; margin:0 auto; }
     .gc-pickers { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px; }
@@ -35,7 +35,7 @@
 <body>
 
 <nav>
-  <a href="index.html" class="nav-brand"><img src="img/logo.png" alt="Hog Charts logo">Hog Charts</a>
+  <a href="index.html" class="nav-brand"><img src="img/logo.png" alt="mbbstats logo">mbbstats</a>
 </nav>
 
 <div class="container">
@@ -52,7 +52,7 @@
     <div class="ctl-group">
       <span class="ctl-label">Court</span>
       <div class="seg" id="gc-style">
-        <button data-style="dark" class="active">Dark</button>
+        <button data-style="light" class="active">Light</button>
         <button data-style="wood">Hardwood</button>
       </div>
     </div>
@@ -86,7 +86,7 @@ const params = new URLSearchParams(location.search);
 let SEASON = null;
 let ROWS = new Map();        // player id → player-stats-all row (identity)
 let TEAMS = [];              // [{tid, t}] sorted by name
-let STYLE = "dark";
+let STYLE = "light";
 let CURRENT = null;          // what's drawn: {player, team, game, line, shots}
 let PENDING = {};            // {player, game} to land on when the next team pick loads
 
@@ -187,7 +187,7 @@ async function chooseGame(file, playerId, gameId) {
     : { mx: [], my: [], hx: [], hy: [] };
   CURRENT = { player, team, game, line, shots };
   syncUrl();
-  document.title = `${player.n} ${Games.opponentLabel(game)} | Hog Charts`;
+  document.title = `${player.n} ${Games.opponentLabel(game)} | mbbstats`;
   document.getElementById("gc-links").innerHTML =
     `${playerLink(player.id, player.n, SEASON)}<span class="sep">·</span>${teamLink(tid, team.t, SEASON)}`;
   Games.renderBoxScore(document.getElementById("gc-box"), {

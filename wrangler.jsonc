@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "hog-charts",
+  "name": "mbbstats",
   "compatibility_date": "2026-07-20",
   "observability": {
     "enabled": true

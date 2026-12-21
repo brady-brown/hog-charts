@@ -1,9 +1,9 @@
 """
-build_site.py — Export artifacts to static JSON files for Hog Charts.
+build_site.py — Export artifacts to static JSON files for mbbstats.
 
 WHY THIS FILE EXISTS
 --------------------
-The Hog Charts site is a collection of static HTML/JS pages that load all data
+The mbbstats site is a collection of static HTML/JS pages that load all data
 via JavaScript fetch() calls.  This script reads the parquet/CSV artifacts
 produced by build_artifacts.py, build_player_stats.py, build_lineups.py, and
 build_onoff_rapm.py, and writes compact JSON files the browser can consume
@@ -1388,6 +1388,9 @@ write_line_log(SEASON_DATA_DIR, feeds.load_lines(SEASON))
 from hoglib.splits import write_team_games, write_player_games
 _split_games = write_team_games(SEASON_DATA_DIR, SEASON, feeds.load_team_box(SEASON), feeds.load_schedule(SEASON))
 write_player_games(SEASON_DATA_DIR, _split_games, feeds.load_player_box(SEASON))
+# Net rating before/after every game (team page Résumé tab).
+from hoglib.rating_log import write_rating_log
+write_rating_log(SEASON_DATA_DIR, SEASON, _split_games, feeds.load_team_box(SEASON))
 if IS_LIVE:
     from hoglib.net import write_net
     try:

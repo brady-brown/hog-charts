@@ -20,7 +20,7 @@
   // ── one-time CSS injection ────────────────────────────────────────────────
   const CSS = `
   .pc-overlay { display:none; position:fixed; inset:0; z-index:200;
-    background:rgba(0,0,0,.72); backdrop-filter:blur(4px);
+    background:rgba(15,23,42,.45); backdrop-filter:blur(4px);
     align-items:center; justify-content:center; }
   .pc-overlay.open { display:flex; }
   .pc-modal { background:var(--card); border:1px solid var(--line); border-radius:20px;
@@ -53,7 +53,7 @@
   .pc-stat-col:first-child { padding-right:20px; border-right:1px solid var(--line); }
   .pc-stat-col:last-child  { padding-left:20px; }
   .pc-stat-row { display:flex; justify-content:space-between; align-items:center;
-    padding:5px 0; border-bottom:1px solid #1a2235; }
+    padding:5px 0; border-bottom:1px solid var(--line2); }
   .pc-stat-row:last-child { border-bottom:none; }
   .pc-stat-lbl { font-size:.8rem; color:var(--muted); }
   .pc-stat-val { font-size:.95rem; font-weight:700; font-variant-numeric:tabular-nums; }
@@ -72,7 +72,7 @@
   .pc-career-tbl { width:100%; border-collapse:collapse; font-size:.8rem; font-variant-numeric:tabular-nums; }
   .pc-career-tbl th { font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em;
     color:var(--muted); text-align:right; padding:0 6px 6px; white-space:nowrap; }
-  .pc-career-tbl td { text-align:right; padding:6px; border-top:1px solid #1a2235; white-space:nowrap; }
+  .pc-career-tbl td { text-align:right; padding:6px; border-top:1px solid var(--line2); white-space:nowrap; }
   .pc-career-tbl th:nth-child(-n+2), .pc-career-tbl td:nth-child(-n+2) { text-align:left; }
   .pc-career-tbl tr.current td { font-weight:800; }
   .pc-career-school { display:flex; align-items:center; gap:6px; max-width:180px; }
@@ -307,7 +307,7 @@
   // Court geometry (X_RANGE/Y_RANGE, courtTraces, shotsXY, densityTraces) comes
   // from js/court.js, loaded before this module on both host pages.
   const SC_LAYOUT = {
-    paper_bgcolor: "#0B0E14", plot_bgcolor: "#0B0E14",
+    paper_bgcolor: "#FFFFFF", plot_bgcolor: "#F4F5F8",
     height: 400, margin: { l: 10, r: 10, t: 10, b: 10 },
     showlegend: false, dragmode: false,
     xaxis: { range: X_RANGE, visible: false, scaleanchor: "y", scaleratio: 1, constrain: "domain" },
