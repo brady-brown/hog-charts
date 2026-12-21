@@ -1391,9 +1391,6 @@ write_player_games(SEASON_DATA_DIR, _split_games, feeds.load_player_box(SEASON))
 # Net rating before/after every game (team page Résumé tab).
 from hoglib.rating_log import write_rating_log
 write_rating_log(SEASON_DATA_DIR, SEASON, _split_games, feeds.load_team_box(SEASON))
-# Scoring runs and droughts per game (Team Stats + team page Runs).
-from hoglib.runs import write_runs
-write_runs(SEASON_DATA_DIR, _split_games, feeds.load_pbp(SEASON))
 if IS_LIVE:
     from hoglib.net import write_net
     try:
