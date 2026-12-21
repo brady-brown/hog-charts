@@ -3,7 +3,7 @@ build_postseason.py — NCAA tournament bracket + tournament-only leaders.
 
 WHY THIS FILE EXISTS
 --------------------
-The Hog Charts "Postseason" page shows the NCAA tournament bracket (regions,
+The mbbstats "Postseason" page shows the NCAA tournament bracket (regions,
 rounds, scores, the champion) plus player and team leaders computed *only* from
 tournament games.  All of this is derivable from data sportsdataverse already
 exposes — it is just dropped by the other builders:

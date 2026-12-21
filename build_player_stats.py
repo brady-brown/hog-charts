@@ -3,7 +3,7 @@ build_player_stats.py — Aggregate per-game box scores to per-player season tot
 
 WHY THIS FILE EXISTS
 --------------------
-The Hog Charts player-stats page shows season averages (PPG, RPG, APG, etc.)
+The mbbstats player-stats page shows season averages (PPG, RPG, APG, etc.)
 plus shooting percentages and efficiency ratings.  The raw data from
 sportsdataverse is one row per player per game.  This script groups those rows
 by player and computes season totals, per-game averages, and shooting splits.

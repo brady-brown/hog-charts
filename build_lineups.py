@@ -3,7 +3,7 @@ build_lineups.py — Generate 1/2/3/5-man lineup combo CSVs for overall and conf
 
 WHY THIS FILE EXISTS
 --------------------
-The Hog Charts lineup page shows how every combination of 1, 2, 3, or 5
+The mbbstats lineup page shows how every combination of 1, 2, 3, or 5
 players on the same team performed together — net rating, offensive rating,
 defensive rating, and per-100 counting stats.
 

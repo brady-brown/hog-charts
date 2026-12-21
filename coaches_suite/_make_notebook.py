@@ -8,7 +8,7 @@ co = lambda s: c.append(nbf.v4.new_code_cell(s))
 
 md("""# 🏀 Coaches Suite — Opponent Scouting Report
 
-A single-opponent scouting sheet built from Hog Charts shot + on/off data.
+A single-opponent scouting sheet built from mbbstats shot + on/off data.
 
 | # | View | Question it answers |
 |---|------|---------------------|
@@ -529,7 +529,7 @@ print(bar)
 """)
 
 md("""---
-*Coaches Suite prototype · Hog Charts. Engine in `scout_lib.py`, court renderer in `court.py`.
+*Coaches Suite prototype · mbbstats. Engine in `scout_lib.py`, court renderer in `court.py`.
 Regenerate with `python coaches_suite/_make_notebook.py`. Scout any team by changing `TEAM` /
 `SEASON` at the top.*""")
 

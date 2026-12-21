@@ -110,7 +110,7 @@ def build_single_season(target_season):
 
 if __name__ == "__main__":
     argument_parser = argparse.ArgumentParser(
-        description="Build historical season data for Hog Charts"
+        description="Build historical season data for mbbstats"
     )
     argument_parser.add_argument(
         "--season", type=int, default=None,

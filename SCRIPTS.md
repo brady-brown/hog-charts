@@ -1,4 +1,4 @@
-# Hog Charts — Python Script Reference
+# mbbstats — Python Script Reference
 
 Every Python file in the project, grouped by role.
 

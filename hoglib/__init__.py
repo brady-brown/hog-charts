@@ -1,4 +1,4 @@
-"""hoglib — shared helpers for the Hog Charts build pipeline.
+"""hoglib — shared helpers for the mbbstats build pipeline.
 
 Imported by the repo-root build_*.py scripts (never run directly). Scripts run
 from the repo root, so `import hoglib` resolves without any path setup. Keeping
