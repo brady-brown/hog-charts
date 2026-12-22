@@ -575,6 +575,7 @@ hr { border: none; border-top: 1px solid var(--line); margin: 28px 0; }
    switch says what it controls. */
 .ctl-row { display:flex; align-items:center; gap:10px 18px; flex-wrap:wrap; margin-bottom:12px; }
 .ctl-group { display:flex; align-items:center; gap:8px; min-width:0; max-width:100%; }
+.ctl-group[hidden] { display:none; }
 /* A switch wider than the screen scrolls sideways instead of running off it. */
 .ctl-group > .seg { overflow-x:auto; scrollbar-width:none; max-width:100%; }
 .ctl-group > .seg::-webkit-scrollbar { display:none; }
