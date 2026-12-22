@@ -206,6 +206,12 @@
         <button onclick="setGroup('npoy')">NPOY</button>
       </div>
     </div>
+    <div class="ctl-group" id="box-basis"><span class="ctl-label">Show</span>
+      <div class="col-toggle seg">
+        <button class="active" id="bb-pg" onclick="setBoxBasis('pg')">Per Game</button>
+        <button id="bb-tot" onclick="setBoxBasis('tot')">Totals</button>
+      </div>
+    </div>
     <div class="ctl-group"><span class="ctl-label">Scope</span>
       <div class="col-toggle seg">
         <button class="active" id="ps-btn-all"  onclick="setScope('all')">All games</button>
@@ -257,13 +263,26 @@
 const COL_GROUPS = {
   box: [
     { key:"ppg",   label:"PPG",   dir:"desc", tip:"Points per game" },
+    { key:"fg3m",  label:"3PM",   dir:"desc", tip:"Three-pointers made per game" },
     { key:"rpg",   label:"RPG",   dir:"desc", tip:"Rebounds per game" },
     { key:"apg",   label:"APG",   dir:"desc", tip:"Assists per game" },
     { key:"spg",   label:"SPG",   dir:"desc", tip:"Steals per game" },
     { key:"bpg",   label:"BPG",   dir:"desc", tip:"Blocks per game" },
     { key:"tpg",   label:"TOV",   dir:"asc",  tip:"Turnovers per game" },
     { key:"mpg",   label:"MPG",   dir:"desc", tip:"Minutes per game" },
-    { key:"gp",    label:"GP",    dir:"desc", tip:"Games played" },
+    { key:"gp",    label:"GP",    dir:"desc", dec:0, tip:"Games played" },
+  ],
+  // Box Score, Totals view: season totals in the same column order as box.
+  boxtot: [
+    { key:"pts",   label:"PTS",   dir:"desc", dec:0, tip:"Points" },
+    { key:"tpm",   label:"3PM",   dir:"desc", dec:0, tip:"Three-pointers made" },
+    { key:"reb",   label:"REB",   dir:"desc", dec:0, tip:"Rebounds" },
+    { key:"ast",   label:"AST",   dir:"desc", dec:0, tip:"Assists" },
+    { key:"stl",   label:"STL",   dir:"desc", dec:0, tip:"Steals" },
+    { key:"blk",   label:"BLK",   dir:"desc", dec:0, tip:"Blocks" },
+    { key:"tov",   label:"TOV",   dir:"asc",  dec:0, tip:"Turnovers" },
+    { key:"min",   label:"MIN",   dir:"desc", dec:0, tip:"Minutes" },
+    { key:"gp",    label:"GP",    dir:"desc", dec:0, tip:"Games played" },
   ],
   advanced: [
     { key:"ts",    label:"TS%",   dir:"desc", tip:"True shooting%: PTS / (2 × (FGA + 0.44×FTA))", pct:true },
@@ -329,6 +348,7 @@ let allPlayers = [];
 let sortCol    = "ppg";
 let sortDir    = "desc";
 let colGroup   = "box";
+let boxBasis   = "pg";     // Box Score: "pg" per game | "tot" season totals
 let curScope   = "all";
 let displayMode = "raw";   // "raw" | "pct" — percentile ranks vs. all qualified D-I players
 let tableMode  = "browse"; // "browse" | "custom" — custom = only hand-picked players
@@ -344,7 +364,7 @@ function activeScope() { return PS[curScope]; }
 
 // Advanced columns, minus On/Off when this season has none computed.
 function activeCols() {
-  let cols = COL_GROUPS[colGroup];
+  let cols = COL_GROUPS[colGroup === "box" && boxBasis === "tot" ? "boxtot" : colGroup];
   if (colGroup === "advanced" && !HAS_ONOFF) cols = cols.filter(c => c.key !== "on_off");
   return cols;
 }
@@ -581,10 +601,23 @@ async function reload() {
   render();
 }
 
+function setBoxBasis(b) {
+  if (b === boxBasis) return;
+  const from = COL_GROUPS[boxBasis === "tot" ? "boxtot" : "box"], to = COL_GROUPS[b === "tot" ? "boxtot" : "box"];
+  const i = from.findIndex(c => c.key === sortCol);
+  if (i >= 0) sortCol = to[i].key;   // PPG ↔ PTS, …
+  boxBasis = b;
+  document.getElementById("bb-pg").classList.toggle("active", b === "pg");
+  document.getElementById("bb-tot").classList.toggle("active", b === "tot");
+  buildHead();
+  render();
+}
+
 function setGroup(g) {
   colGroup = g;
-  sortCol  = COL_GROUPS[g][0].key;
-  sortDir  = COL_GROUPS[g][0].dir;
+  sortCol  = activeCols()[0].key;
+  sortDir  = activeCols()[0].dir;
+  document.getElementById("box-basis").hidden = g !== "box";
   // only toggle within the first col-toggle group
   document.querySelectorAll(".col-toggle")[0].querySelectorAll("button")
     .forEach((b,i) => b.classList.toggle("active", ["box","advanced","npoy"][i] === g));
@@ -620,8 +653,8 @@ async function setScope(scope) {
   HAS_ONOFF  = allPlayers.some(p => p.on_off != null);
   populateFilterDropdowns();
   // reset sort to first col of current group so we don't sort on a null column
-  sortCol = COL_GROUPS[colGroup][0].key;
-  sortDir = COL_GROUPS[colGroup][0].dir;
+  sortCol = activeCols()[0].key;
+  sortDir = activeCols()[0].dir;
   buildHead();
   render();
 }
@@ -658,6 +691,7 @@ function buildHead() {
 const STAT_FILTER_GROUPS = [
   ["Scoring & box", [["ppg","PPG"],["rpg","RPG"],["apg","APG"],["spg","SPG"],
                      ["bpg","BPG"],["tpg","TOV/g"],["mpg","MPG"],["gp","GP"]]],
+  ["Totals", [["pts","PTS"],["tpm","3PM"],["reb","REB"],["ast","AST"],["stl","STL"],["blk","BLK"],["tov","TOV"],["min","MIN"]]],
   ["Shooting volume", [["fg3m","3PM/g"],["fg3a","3PA/g"],["fg2m","2PM/g"],["fg2a","2PA/g"],
                        ["fgmpg","FGM/g"],["fgapg","FGA/g"],["ftmpg","FTM/g"],["ftapg","FTA/g"]]],
   ["Shooting %", [["ts","TS%"],["efg","eFG%"],["fg","FG%"],["fg3","3P%"],["ft","FT%"],
@@ -669,7 +703,7 @@ const STAT_FILTER_GROUPS = [
 // Stats stored as 0-1 fractions; a threshold of "40" should mean 40%.
 const PCT_STATS = new Set(["ts","efg","fg","fg3","ft","par3","ftr","resp"]);
 // Stats where a LOWER value is better (matters for percentile-rank thresholds).
-const LOWER_BETTER = new Set(["tpg","tovp"]);
+const LOWER_BETTER = new Set(["tpg","tovp","tov"]);
 // Every key offered in a filter row (used to build percentile pools).
 const STAT_FILTER_KEYS = STAT_FILTER_GROUPS.flatMap(([, opts]) => opts.map(([k]) => k));
 const isPctOp = (op) => op === "pge" || op === "ple";
@@ -875,7 +909,7 @@ function rowHTML(p, idx) {
     const signed = c.key === "on_off" || c.signed;
     const cls  = c.key === "on_off" ? onOffClass(p[c.key]) : "";
     const sign = signed && p[c.key] != null && p[c.key] > 0 ? "+" : "";
-    const dec  = 1;
+    const dec  = c.dec ?? 1;
     return `<td class="num ${cls}">${sign}${v(p[c.key], c.pct, dec)}</td>`;
   }).join("");
   return `<tr onclick="openModal(_currentRows[${idx}])" title="View player card">

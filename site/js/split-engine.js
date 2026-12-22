@@ -229,6 +229,7 @@ const SplitEngine = (() => {
         fg: r3(div(s[P.fgm], fga)), fg3: r3(div(s[P.tpm], s[P.tpa])), ft: r3(div(s[P.ftm], fta)),
         fg3m: r1(s[P.tpm] / g), fg3a: r1(s[P.tpa] / g), fg2m: r1((s[P.fgm] - s[P.tpm]) / g), fg2a: r1((fga - s[P.tpa]) / g),
         fgmpg: r1(s[P.fgm] / g), fgapg: r1(fga / g), ftmpg: r1(s[P.ftm] / g), ftapg: r1(fta / g),
+        pts, tpm: s[P.tpm], reb: s[P.reb], ast: s[P.ast], stl: s[P.stl], blk: s[P.blk], tov, min: Math.round(m),
         efg: r3(div(s[P.fgm] + 0.5 * s[P.tpm], fga)), ts: r3(div(pts, 2 * (fga + 0.44 * fta))),
         par3: r3(div(s[P.tpa], fga)), ftr: r3(div(fta, fga)),
         usg: r1(m > 0 && teamPlays > 0 ? 100 * plays * teamFull / (m * teamPlays) : null),
