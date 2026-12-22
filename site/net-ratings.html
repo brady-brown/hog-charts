@@ -210,10 +210,11 @@
       <button id="grp-resume"   onclick="setGroup('resume')">Résumé</button>
       </div>
     </div>
-    <div class="ctl-group" id="box-basis" hidden><span class="ctl-label">Per</span>
+    <div class="ctl-group" id="box-basis" hidden><span class="ctl-label">Show</span>
       <div class="col-toggle seg">
-        <button class="active" id="bb-pg" onclick="setBoxBasis('pg')">Game</button>
-        <button id="bb-100" onclick="setBoxBasis('100')">100 Poss</button>
+        <button class="active" id="bb-pg" onclick="setBoxBasis('pg')">Per Game</button>
+        <button id="bb-100" onclick="setBoxBasis('100')">Per 100 Poss</button>
+        <button id="bb-tot" onclick="setBoxBasis('tot')">Totals</button>
       </div>
     </div>
     <div class="ctl-group"><span class="ctl-label">Scope</span>
@@ -335,40 +336,9 @@ const COL_GROUPS = {
     { key:"opp_ppp",   label:"Def",     dir:"asc",  dec:1, grp:"raw", tip:"Points allowed per 100 possessions — raw box score, not adjusted for schedule strength. Lower is better." },
     { key:"pace",      label:"Pace",    dir:"desc", dec:1, grp:"raw", tip:"Possessions per game (this scope)." },
   ],
-  // Per-game counting stats, like Player Stats' Box Score: the team's own (off),
-  // then what its opponents averaged against it (def).
-  box: [
-    { key:"ppg", label:"PPG", dir:"desc", dec:1, grp:"off", tip:"Points per game." },
-    { key:"rpg", label:"RPG", dir:"desc", dec:1, grp:"off", tip:"Rebounds per game." },
-    { key:"apg", label:"APG", dir:"desc", dec:1, grp:"off", tip:"Assists per game." },
-    { key:"spg", label:"SPG", dir:"desc", dec:1, grp:"off", tip:"Steals per game." },
-    { key:"bpg", label:"BPG", dir:"desc", dec:1, grp:"off", tip:"Blocks per game." },
-    { key:"tpg", label:"TOV", dir:"asc",  dec:1, grp:"off", tip:"Turnovers per game. Lower is better." },
-    { key:"opp_ppg", label:"D PPG", dir:"asc",  dec:1, grp:"def", sep:true, tip:"Opponent points per game. Lower is better." },
-    { key:"opp_rpg", label:"D RPG", dir:"asc",  dec:1, grp:"def", tip:"Opponent rebounds per game. Lower is better." },
-    { key:"opp_apg", label:"D APG", dir:"asc",  dec:1, grp:"def", tip:"Opponent assists per game. Lower is better." },
-    { key:"opp_spg", label:"D SPG", dir:"asc",  dec:1, grp:"def", tip:"Opponent steals per game. Lower is better." },
-    { key:"opp_bpg", label:"D BPG", dir:"asc",  dec:1, grp:"def", tip:"Opponent blocks per game. Lower is better." },
-    { key:"opp_tpg", label:"D TOV", dir:"desc", dec:1, grp:"def", tip:"Opponent turnovers per game. Higher is better." },
-    { key:"games", label:"GP", dir:"desc", dec:0, sep:true, tip:"Games played (this scope)." },
-  ],
-  // The same box per 100 possessions (own stats over own possessions, opponents'
-  // over theirs). Points and turnovers per 100 are the existing ppp / tovp keys.
-  box100: [
-    { key:"ppp",     label:"PTS", dir:"desc", dec:1, grp:"off", tip:"Points per 100 possessions." },
-    { key:"reb_100", label:"REB", dir:"desc", dec:1, grp:"off", tip:"Rebounds per 100 possessions." },
-    { key:"ast_100", label:"AST", dir:"desc", dec:1, grp:"off", tip:"Assists per 100 possessions." },
-    { key:"stl_100", label:"STL", dir:"desc", dec:1, grp:"off", tip:"Steals per 100 possessions." },
-    { key:"blk_100", label:"BLK", dir:"desc", dec:1, grp:"off", tip:"Blocks per 100 possessions." },
-    { key:"tovp",    label:"TOV", dir:"asc",  dec:1, grp:"off", tip:"Turnovers per 100 possessions. Lower is better." },
-    { key:"opp_ppp",     label:"D PTS", dir:"asc",  dec:1, grp:"def", sep:true, tip:"Opponent points per 100 possessions. Lower is better." },
-    { key:"opp_reb_100", label:"D REB", dir:"asc",  dec:1, grp:"def", tip:"Opponent rebounds per 100 possessions. Lower is better." },
-    { key:"opp_ast_100", label:"D AST", dir:"asc",  dec:1, grp:"def", tip:"Opponent assists per 100 possessions. Lower is better." },
-    { key:"opp_stl_100", label:"D STL", dir:"asc",  dec:1, grp:"def", tip:"Opponent steals per 100 possessions. Lower is better." },
-    { key:"opp_blk_100", label:"D BLK", dir:"asc",  dec:1, grp:"def", tip:"Opponent blocks per 100 possessions. Lower is better." },
-    { key:"opp_tovp",    label:"D TOV", dir:"desc", dec:1, grp:"def", tip:"Opponent turnovers per 100 possessions. Higher is better." },
-    { key:"games", label:"GP", dir:"desc", dec:0, sep:true, tip:"Games played (this scope)." },
-  ],
+  // Box Score: per game (box), per 100 possessions (box100) and season totals
+  // (boxtot) — built from BOX_STATS below.
+  box: [], box100: [], boxtot: [],
   // Shooting and four-factor rates: the team's own (off) then what it allows (def).
   advanced: [
     { key:"ts",   label:"TS%",  dir:"desc", pct:true, grp:"off", tip:"True shooting%: PTS / (2 × (FGA + 0.44×FTA))." },
@@ -403,6 +373,31 @@ const COL_GROUPS = {
   ],
 };
 
+// Box Score stats, in column order: the team's own (off), then the same stat for its
+// opponents (def; key = "opp_" + own key). Points and turnovers per 100 are the
+// existing ppp / tovp keys.
+const BOX_STATS = [
+  { name:"Points",               pg:["ppg","PPG"],    p100:["ppp","PTS"],     tot:["pts_tot","PTS"] },
+  { name:"Three-pointers made",  pg:["tpm_pg","3PM"], p100:["tpm_100","3PM"], tot:["tpm_tot","3PM"] },
+  { name:"Rebounds",             pg:["rpg","RPG"],    p100:["reb_100","REB"], tot:["reb_tot","REB"] },
+  { name:"Assists",              pg:["apg","APG"],    p100:["ast_100","AST"], tot:["ast_tot","AST"] },
+  { name:"Steals",               pg:["spg","SPG"],    p100:["stl_100","STL"], tot:["stl_tot","STL"] },
+  { name:"Blocks",               pg:["bpg","BPG"],    p100:["blk_100","BLK"], tot:["blk_tot","BLK"] },
+  { name:"Turnovers",            pg:["tpg","TOV"],    p100:["tovp","TOV"],    tot:["tov_tot","TOV"], lowerBetter:true },
+];
+const BOX_BASIS = { pg:  { group:"box",    field:"pg",   unit:"per game", dec:1 },
+                    100: { group:"box100", field:"p100", unit:"per 100 possessions", dec:1 },
+                    tot: { group:"boxtot", field:"tot",  unit:"season total", dec:0 } };
+for (const b of Object.values(BOX_BASIS)) {
+  const own = BOX_STATS.map(st => { const [key, label] = st[b.field];
+    return { key, label, dir: st.lowerBetter ? "asc" : "desc", dec: b.dec, grp:"off",
+             tip: `${st.name}, ${b.unit}.${st.lowerBetter ? " Lower is better." : ""}` }; });
+  const opp = BOX_STATS.map((st, i) => { const [key, label] = st[b.field];
+    return { key: "opp_" + key, label: "D " + label, dir: st.lowerBetter ? "desc" : "asc", dec: b.dec, grp:"def", sep: i === 0,
+             tip: `Opponent ${st.name.toLowerCase()}, ${b.unit}. ${st.lowerBetter ? "Higher" : "Lower"} is better.` }; });
+  COL_GROUPS[b.group] = [...own, ...opp, { key:"games", label:"GP", dir:"desc", dec:0, sep:true, tip:"Games played (this scope)." }];
+}
+
 const SCOPES = ["all", "split"];   // the Scope switch: the nightly All-games table, or Custom (split engine)
 const SCOPE_FILE = {
   all:  "team-stats-all.json",
@@ -424,7 +419,7 @@ let META     = null;
 let curScope = "all";
 let colGroup = "ratings";
 let displayMode = "raw";   // "raw" | "pct" — percentile ranks vs. all D-I teams
-let boxBasis = "pg";       // Box Score: "pg" per game | "100" per 100 possessions
+let boxBasis = "pg";       // Box Score: "pg" per game | "100" per 100 possessions | "tot" season totals
 let sortCol  = "net_eff";
 let sortDir  = "desc";
 let tableMode = "browse";  // "browse" | "custom" — custom = only hand-picked teams
@@ -440,7 +435,7 @@ const IDENTITY = ["rank", "logo", "team", "conf", "record"];
 
 // NET exists for the live season only.
 function activeCols() {
-  const g = colGroup === "box" && boxBasis === "100" ? "box100" : colGroup;
+  const g = colGroup === "box" ? BOX_BASIS[boxBasis].group : colGroup;
   return COL_GROUPS[g].filter(c => !c.liveOnly || SEASON === CUR_SEASON);
 }
 function colByKey(k) {
@@ -668,12 +663,11 @@ async function setGroup(g) {
 
 function setBoxBasis(b) {
   if (b === boxBasis) return;
-  const from = COL_GROUPS[boxBasis === "100" ? "box100" : "box"], to = COL_GROUPS[b === "100" ? "box100" : "box"];
+  const from = COL_GROUPS[BOX_BASIS[boxBasis].group], to = COL_GROUPS[BOX_BASIS[b].group];
   const i = from.findIndex(c => c.key === sortCol);
   if (i >= 0) sortCol = to[i].key;   // PPG ↔ PTS, D RPG ↔ D REB, …
   boxBasis = b;
-  document.getElementById("bb-pg").classList.toggle("active", b === "pg");
-  document.getElementById("bb-100").classList.toggle("active", b === "100");
+  ["pg","100","tot"].forEach(x => document.getElementById("bb-" + x).classList.toggle("active", x === b));
   buildHead();
   render();
 }
@@ -766,10 +760,9 @@ function filtered() {
 const STAT_FILTER_GROUPS = [
   ["Ratings", [["net_eff","Net"],["off_eff","Off"],["def_eff","Def"],["sos","SOS"],
                ["net_ppp","Net (no adj.)"],["ppp","Off (no adj.)"],["opp_ppp","Def (no adj.)"],["pace","Pace"]]],
-  ["Box Score", [["ppg","PPG"],["rpg","RPG"],["apg","APG"],["spg","SPG"],["bpg","BPG"],["tpg","TOV/g"],["games","GP"],
-                 ["opp_ppg","D PPG"],["opp_rpg","D RPG"],["opp_apg","D APG"],["opp_spg","D SPG"],["opp_bpg","D BPG"],["opp_tpg","D TOV/g"]]],
-  ["Box Score per 100", [["reb_100","REB/100"],["ast_100","AST/100"],["stl_100","STL/100"],["blk_100","BLK/100"],
-                 ["opp_reb_100","D REB/100"],["opp_ast_100","D AST/100"],["opp_stl_100","D STL/100"],["opp_blk_100","D BLK/100"]]],
+  ...[["pg","Box Score"], ["100","Box Score per 100"], ["tot","Box Score totals"]].map(([b, title]) => [title,
+    COL_GROUPS[BOX_BASIS[b].group].map(c => [c.key, c.label])
+      .filter(([k]) => b === "pg" || !["games","ppp","opp_ppp","tovp","opp_tovp"].includes(k))]),
   ["Advanced", [["ts","TS%"],["efg","eFG%"],["fg","FG%"],["fg3","3P%"],["ft","FT%"],["par3","3PAr"],["ftr","FTr"],
                 ["tovp","TOV%"],["orbp","ORB%"],["astp","AST%"],["ast_to","A:TO"],
                 ["opp_efg","D eFG%"],["opp_fg3","D 3P%"],["opp_par3","D 3PAr"],["opp_ftr","D FTr"],
@@ -779,7 +772,8 @@ const STAT_FILTER_GROUPS = [
 const PCT_STATS = new Set(["ts","efg","fg","fg3","ft","par3","ftr","opp_efg","opp_fg3","opp_par3","opp_ftr"]);
 // Stats where a LOWER value is better (matters for percentile-rank thresholds).
 const LOWER_BETTER = new Set(["def_eff","opp_ppp","tpg","tovp","opp_efg","opp_fg3","opp_par3","opp_ftr",
-  "opp_ppg","opp_rpg","opp_apg","opp_spg","opp_bpg","opp_reb_100","opp_ast_100","opp_stl_100","opp_blk_100"]);
+  "opp_ppg","opp_rpg","opp_apg","opp_spg","opp_bpg","opp_reb_100","opp_ast_100","opp_stl_100","opp_blk_100",
+  "opp_tpm_pg","opp_tpm_100","tov_tot","opp_pts_tot","opp_tpm_tot","opp_reb_tot","opp_ast_tot","opp_stl_tot","opp_blk_tot"]);
 const isPctOp = (op) => op === "pge" || op === "ple";
 const STAT_FILTER_OPTIONS_HTML =
   `<option value="">— stat —</option>` +

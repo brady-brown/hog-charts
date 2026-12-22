@@ -258,6 +258,9 @@ TEAM_STATS_OUTPUT_COLS = [
     "opp_ppg", "opp_rpg", "opp_apg", "opp_spg", "opp_bpg", "opp_tpg",
     "reb_100", "ast_100", "stl_100", "blk_100",
     "opp_reb_100", "opp_ast_100", "opp_stl_100", "opp_blk_100",
+    "tpm_pg", "opp_tpm_pg", "tpm_100", "opp_tpm_100",
+    "pts_tot", "tpm_tot", "reb_tot", "ast_tot", "stl_tot", "blk_tot", "tov_tot",
+    "opp_pts_tot", "opp_tpm_tot", "opp_reb_tot", "opp_ast_tot", "opp_stl_tot", "opp_blk_tot", "opp_tov_tot",
     "fg", "fg3", "ft", "efg", "ts", "par3", "ftr",
     "opp_efg", "opp_fg3", "opp_par3", "opp_ftr",
     "tovp", "opp_tovp", "orbp", "drbp", "astp", "ast_to",
@@ -324,9 +327,16 @@ def build_team_stats_json(csv_path, identity_df, net_ratings_csv_path, scope):
         df["opp_" + short] = np.round(_sdiv(df["opp_" + col], g), 1)
     # Per 100 possessions (own stats over own possessions, opponents' over theirs).
     # Points and turnovers per 100 are ppp / opp_ppp and tovp / opp_tovp below.
-    for short, col in [("reb_100", "trb"), ("ast_100", "ast"), ("stl_100", "stl"), ("blk_100", "blk")]:
+    for short, col in [("reb_100", "trb"), ("ast_100", "ast"), ("stl_100", "stl"), ("blk_100", "blk"), ("tpm_100", "tpm")]:
         df[short] = np.round(100 * _sdiv(df[col], df["poss"]), 1)
         df["opp_" + short] = np.round(100 * _sdiv(df["opp_" + col], df["opp_poss"]), 1)
+    df["tpm_pg"]     = np.round(_sdiv(df["tpm"], g), 1)
+    df["opp_tpm_pg"] = np.round(_sdiv(df["opp_tpm"], g), 1)
+    # Season totals.
+    for short, col in [("pts_tot", "pts"), ("tpm_tot", "tpm"), ("reb_tot", "trb"), ("ast_tot", "ast"),
+                       ("stl_tot", "stl"), ("blk_tot", "blk"), ("tov_tot", "tov")]:
+        df[short] = df[col].round().astype("Int64")
+        df["opp_" + short] = df["opp_" + col].round().astype("Int64")
 
     # Shooting — stored as 0-1 fractions (frontend ×100), like player-stats
     df["fg"]   = np.round(_sdiv(df["fgm"], df["fga"]), 3)
