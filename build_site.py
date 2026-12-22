@@ -513,7 +513,18 @@ PLAYER_STATS_COLUMN_RENAME_MAP = {
     "rim_rate":              "rimr",
     "mid_rate":              "midr",
     "three_rate":            "thr3r",
+    # Season totals (Box Score's Totals view).
+    "points":                        "pts",
+    "three_point_field_goals_made":  "tpm",
+    "rebounds":                      "reb",
+    "assists":                       "ast",
+    "steals":                        "stl",
+    "blocks":                        "blk",
+    "turnovers":                     "tov",
+    "minutes":                       "min",
 }
+PLAYER_TOTAL_COLS = ["points", "three_point_field_goals_made", "rebounds", "assists",
+                     "steals", "blocks", "turnovers", "minutes"]
 
 
 def build_player_stats_json(csv_path, onoff_csv_path, bios_dict=None,
@@ -858,6 +869,10 @@ def build_player_stats_json(csv_path, onoff_csv_path, bios_dict=None,
     for col in rate_avg_cols:
         if col in player_stats_df.columns:
             player_stats_df[col] = pd.to_numeric(player_stats_df[col], errors="coerce").round(1)
+
+    for col in PLAYER_TOTAL_COLS:
+        if col in player_stats_df.columns:
+            player_stats_df[col] = pd.to_numeric(player_stats_df[col], errors="coerce").round().astype("Int64")
 
     # --- Select and rename ---
     columns_to_keep = [c for c in PLAYER_STATS_COLUMN_RENAME_MAP if c in player_stats_df.columns]
