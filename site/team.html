@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Team | mbbstats</title>
+  <title>Team | MBB Stats</title>
   <meta name="description" content="Free and accessible college basketball analytics">
-  <meta property="og:site_name" content="mbbstats">
+  <meta property="og:site_name" content="MBB Stats">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Team | mbbstats">
+  <meta property="og:title" content="Team | MBB Stats">
   <meta property="og:description" content="Free and accessible college basketball analytics">
   <meta property="og:image" content="https://mbbstats.com/img/og.jpg">
   <meta name="twitter:card" content="summary_large_image">
@@ -77,7 +77,7 @@
 <body>
 
 <nav>
-  <a href="index.html" class="nav-brand"><img src="img/logo.png" alt="mbbstats logo">mbbstats</a>
+  <a href="index.html" class="nav-brand"><img src="img/logo.png" alt="MBB Stats logo">MBB Stats</a>
 </nav>
 
 <div class="container">
@@ -204,7 +204,7 @@ async function loadTeam() {
   if (window.enhanceAllSelects) enhanceAllSelects();
   if (!TEAM) { document.getElementById("tp-name").textContent = "Team not found for this season."; return; }
 
-  document.title = `${TEAM.team} | mbbstats`;
+  document.title = `${TEAM.team} | MBB Stats`;
   const logo = document.getElementById("tp-logo");
   logo.style.opacity = "";          // undo a hide from an earlier failed load
   logo.src = logoUrl(TEAM_ID);

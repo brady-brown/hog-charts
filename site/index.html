@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>mbbstats</title>
+  <title>MBB Stats</title>
   <meta name="description" content="Free and accessible college basketball analytics">
-  <meta property="og:site_name" content="mbbstats">
+  <meta property="og:site_name" content="MBB Stats">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="mbbstats">
+  <meta property="og:title" content="MBB Stats">
   <meta property="og:description" content="Free and accessible college basketball analytics">
   <meta property="og:image" content="https://mbbstats.com/img/og.jpg">
   <meta name="twitter:card" content="summary_large_image">
@@ -136,16 +136,16 @@
 
 <nav>
   <a href="index.html" class="nav-brand">
-    <img src="img/logo.png" alt="mbbstats logo">
-    mbbstats
+    <img src="img/logo.png" alt="MBB Stats logo">
+    MBB Stats
   </a>
 </nav>
 
 <div class="container">
 
   <div class="home-hero compact">
-    <img src="img/logo.png" alt="mbbstats" class="home-logo">
-    <div class="wordmark">mbbstats</div>
+    <img src="img/logo.png" alt="MBB Stats" class="home-logo">
+    <div class="wordmark">MBB Stats</div>
   </div>
 
   <!-- Today's slate strip (home.json slate + the model) -->
@@ -250,7 +250,7 @@
         ${row(b.away, p?.prob, b.away_net)}${row(b.home, p ? 1 - p.prob : null, b.home_net)}</div>
       <div class="hm-when">${escHtml(when)}${b.venue ? ` · ${escHtml(b.venue)}` : ""}</div>
       <div class="hm-chips">
-        ${p ? `<div class="hm-chip"><b><img src="img/logo.png" alt="mbbstats">${spread}</b><span>Spread</span></div>` : ""}
+        ${p ? `<div class="hm-chip"><b><img src="img/logo.png" alt="MBB Stats">${spread}</b><span>Spread</span></div>` : ""}
         ${b.line ? `<div class="hm-chip"><b>${escHtml(b.line)}</b><span>${escHtml(b.provider ?? "")}</span></div>` : ""}</div>
       <div class="hm-matchup"><a href="${gameHref(b.g, season)}">${escHtml(T(b.away).short)} ${b.neutral ? "vs" : "@"} ${escHtml(T(b.home).short)} →</a></div>
     </div>`);
@@ -280,7 +280,7 @@
       <div class="sl-when">${escHtml([timeOf(s), s.tv].filter(Boolean).join(" · "))}</div>
       ${side(s, s.away, s.p?.prob)}${side(s, s.home, s.p ? 1 - s.p.prob : null)}
       ${s.p ? `<div class="sl-bar"><i style="width:${Math.round(s.p.prob * 100)}%"></i></div>` : ""}
-      <div class="sl-line"><span>${s.p ? `<img src="img/logo.png" alt="mbbstats"><b>${modelSpread(s)}</b>` : ""}</span>
+      <div class="sl-line"><span>${s.p ? `<img src="img/logo.png" alt="MBB Stats"><b>${modelSpread(s)}</b>` : ""}</span>
         <span title="${escHtml(s.provider ?? "")}">${escHtml(s.details ?? "")}</span></div></a>`;
     slateEl.innerHTML = `<div class="sl-hd"><span class="hm-lbl">Today's slate</span>
         <span class="hm-date">${day(home.today)} · ${slate.length} games</span><a href="games.html">All games →</a></div>

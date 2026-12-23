@@ -1,4 +1,4 @@
-// Shared utilities for mbbstats
+// Shared utilities for MBB Stats
 
 const logoUrl   = (id) => `https://a.espncdn.com/i/teamlogos/ncaa/500/${id}.png`;
 // A game's tip time in the viewer's own time zone, labelled with it ("7:00 PM CST"),
