@@ -642,3 +642,6 @@ a.chart-link:hover { color:var(--t1); background:var(--card2); }
 .site-footer a:hover { color:var(--ink); text-decoration:underline; }
 .caption a { color:var(--muted); text-decoration:none; }
 .caption a:hover { color:var(--ink); text-decoration:underline; }
+
+/* All caps, site-wide (form controls don't inherit text-transform, so they're listed). */
+body, button, input, select, textarea, ::placeholder { text-transform: uppercase; }
