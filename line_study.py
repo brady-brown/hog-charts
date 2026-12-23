@@ -117,7 +117,8 @@ def season_conferences(season):
 
 
 def build(refresh=False, three_point=None, prior_games=None, returning=None, fast=False,
-          neutral_fix=False, home_adv_fix=False, recency=None, blowout=None, free_throw=None, adj_pace=None):
+          neutral_fix=False, home_adv_fix=False, recency=None, blowout=None, free_throw=None, adj_pace=None,
+          home_flat=False, home_shrink=None):
     """three_point=(k_off, k_def) rates teams on 3P%-regressed scores.
     prior_games: k in last season's weight k/(n+k) (default 7).
     returning: {"floor": f, "scale_k": bool} — regress last season by roster turnover."""
@@ -129,6 +130,9 @@ def build(refresh=False, three_point=None, prior_games=None, returning=None, fas
     predictor.BLOWOUT = blowout
     predictor.FT_REGRESSION = free_throw
     predictor.ADJ_PACE = adj_pace
+    predictor.HOME_FLAT = home_flat
+    if home_shrink is not None:
+        predictor.HOME_ADV_SHRINK = home_shrink
     if fast:
         predictor.SOLVE_CACHE_DIR = SOLVE_DIR
     if prior_games is not None:
@@ -138,6 +142,7 @@ def build(refresh=False, three_point=None, prior_games=None, returning=None, fas
     if prior_games is not None:
         tag += f"_k{prior_games:g}"
     tag += ("_neu" if neutral_fix else "") + ("_hadv" if home_adv_fix else "") + predictor._recency_tag() + predictor._blowout_tag() + predictor._ft_tag() + predictor._pace_tag()
+    tag += ("_hflat" if home_flat else "") + (f"_hs{home_shrink:g}" if home_shrink is not None else "")
     if returning and returning.get("mode") == "projection":
         tag += "_proj" + ("shift" if returning.get("shift_only") else "") + ("tr" if returning.get("transfers") else "")
         tag += ("cap" if returning.get("transfer_cap") else "") + ("hist" if returning.get("history") else "") \
@@ -251,6 +256,8 @@ def main():
     parser.add_argument("--home-adv-fix", action="store_true", help="league home edge over teams with home AND away games")
     parser.add_argument("--adj-pace", choices=["avg", "mult", "multtotal"],
                         help="opponent-adjusted team pace (avg of the two, or t1*t2/league)")
+    parser.add_argument("--home-flat", action="store_true", help="league-average home edge for every team")
+    parser.add_argument("--home-shrink", type=float, help="k in a team's home-edge weight n/(n+k); default 30")
     parser.add_argument("--history", action="store_true", help="add the rating from two seasons back")
     parser.add_argument("--freshmen", action="store_true", help="add newcomers' ESPN recruiting ranks")
     parser.add_argument("--elite", action="store_true", help="add an above-average-program term")
@@ -270,7 +277,7 @@ def main():
                blowout=(dict(zip(("cap", "beyond"), args.blowout)) if args.blowout else None),
                free_throw=((args.free_throw[0], args.free_throw[1] if len(args.free_throw) > 1 else None)
                            if args.free_throw else None),
-               adj_pace=args.adj_pace)
+               adj_pace=args.adj_pace, home_flat=args.home_flat, home_shrink=args.home_shrink)
     df = df.dropna(subset=["model_spread", "close_spread", "home_pts", "away_pts"])
     print(f"\nmbbstats model vs. historical lines — {df['season'].min()}–{df['season'].max()}, "
           f"{len(df):,} games")
