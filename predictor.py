@@ -784,6 +784,9 @@ class TempoPredictor(IsotonicPredictor):
     FORM_MODE         = 'residual'   # use opponent-adjusted form; tuned default
     CONF_GATE_GAMES   = 5       # conference games needed before gate/window form turns on
     HOME_ADV_SHRINK   = 30      # Bayesian shrink constant for home-court estimates
+    # True = every team gets the same home edge: LAST season's league average (what the
+    # walk-forward trains on), instead of its own split. build_artifacts.py turns it on.
+    HOME_FLAT         = False
     # ESPN's team box labels neutral-site games home/away (only the schedule's
     # neutral_site knows). NEUTRAL_FIX relabels them 'neutral' so training and
     # home-court estimates stop treating them as home games. HOME_ADV_FIX takes the
@@ -1182,6 +1185,8 @@ class TempoPredictor(IsotonicPredictor):
 
         location_code: 1 = team1 is at home, -1 = team1 is away, 0 = neutral.
         """
+        if self.HOME_FLAT:
+            home_adv_dict = {}
         if location_code == 1:
             return home_adv_dict.get(team1_id, league_avg_home_adv)
         elif location_code == -1:
@@ -1216,7 +1221,7 @@ class TempoPredictor(IsotonicPredictor):
         prior_season_efficiency, prior_k = self._prior_adjustment(prior_season_efficiency, season)
         prior_season_pace       = self._team_pace(prior_season_game_df)
         league_avg_pace         = self._compute_league_avg_pace(prior_season_game_df)
-        prior_home_adv_dict, league_home_adv = self._compute_home_adv(prior_season_game_df, fix=self.HOME_ADV_FIX)
+        prior_home_adv_dict, league_home_adv = self._compute_home_adv(prior_season_game_df, shrink=self.HOME_ADV_SHRINK, fix=self.HOME_ADV_FIX)
 
         # Optional on-disk cache of the in-season solves (SOLVE_CACHE_DIR): they
         # depend only on this season's games and the 3P setting, never on the
@@ -1468,8 +1473,8 @@ class TempoPredictor(IsotonicPredictor):
             )
 
         # Home-court advantage
-        prior_home_adv_dict, prior_league_home_adv = self._compute_home_adv(prior_season_game_df, fix=self.HOME_ADV_FIX)
-        curr_home_adv_dict,  curr_league_home_adv  = self._compute_home_adv(current_season_game_df, fix=self.HOME_ADV_FIX)
+        prior_home_adv_dict, prior_league_home_adv = self._compute_home_adv(prior_season_game_df, shrink=self.HOME_ADV_SHRINK, fix=self.HOME_ADV_FIX)
+        curr_home_adv_dict,  curr_league_home_adv  = self._compute_home_adv(current_season_game_df, shrink=self.HOME_ADV_SHRINK, fix=self.HOME_ADV_FIX)
         self._league_home_adv = curr_league_home_adv
         for team_id in set(prior_home_adv_dict) | set(curr_home_adv_dict):
             n = game_counts_per_team.get(team_id, 0)
@@ -1478,6 +1483,11 @@ class TempoPredictor(IsotonicPredictor):
                 curr_home_adv_dict.get(team_id, prior_league_home_adv) * w
                 + prior_home_adv_dict.get(team_id, prior_league_home_adv) * (1 - w)
             )
+        if self.HOME_FLAT:
+            # Same number for every team, exported as each team's home_adv so the site,
+            # model.json and hoglib/lines.py need no changes.
+            self._league_home_adv = prior_league_home_adv
+            self.home_adv = {team_id: prior_league_home_adv for team_id in self.home_adv}
 
         # Form
         conference_game_id_set = self._conference_game_ids(current_season)

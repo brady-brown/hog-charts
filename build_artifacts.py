@@ -86,6 +86,13 @@ PREDICTION_RETURNING_PRIOR = {"mode": "projection", "transfers": True, "transfer
 # study: total miss 13.66 -> 13.41 (close 12.97), better every season; spreads
 # unchanged. js/predict.js and hoglib/lines.py read model.json "total_pace".
 PREDICTION_ADJ_PACE = "multtotal"
+# Home court: one league-wide edge (last season's average home-minus-away split) for
+# every team instead of each team's own split, which mostly reflects scheduling (home
+# cupcakes, road buy games). 2021-26 line study: miss 8.996 -> 8.988 (paired t = -3.0,
+# better each season 2023-26), 51.9% vs close either way. It also stops the live site
+# mixing this season's early, cupcake-heavy splits into the edge (median +4.1 pts on
+# 2026-12-23 vs ~+2.8 in training).
+PREDICTION_HOME_FLAT = True
 # Teams with fewer than this many games are excluded from the ratings table.
 MIN_GAMES_TO_QUALIFY = 5
 
@@ -243,6 +250,7 @@ def main():
     trained_predictor.THREE_PT_REGRESSION = PREDICTION_THREE_PT_REGRESSION
     trained_predictor.RETURNING_PRIOR = PREDICTION_RETURNING_PRIOR
     trained_predictor.ADJ_PACE = PREDICTION_ADJ_PACE
+    trained_predictor.HOME_FLAT = PREDICTION_HOME_FLAT
 
     if not RATINGS_ONLY:
         trained_predictor.train(calibration_year=CALIBRATION_YEARS)
@@ -256,6 +264,7 @@ def main():
         backtest_predictor.THREE_PT_REGRESSION = PREDICTION_THREE_PT_REGRESSION
         backtest_predictor.RETURNING_PRIOR = PREDICTION_RETURNING_PRIOR
         backtest_predictor.ADJ_PACE = PREDICTION_ADJ_PACE
+        backtest_predictor.HOME_FLAT = PREDICTION_HOME_FLAT
         backtest_predictor.train(calibration_year=BACKTEST_CALIBRATION_YEARS)
         validation_results, _, _ = backtest_predictor.validate_walk_forward(BACKTEST_YEAR)
         backtest_metrics = {metric_name: float(metric_val)
