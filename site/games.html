@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Games | mbbstats</title>
+  <title>Games | MBB Stats</title>
   <meta name="description" content="Free and accessible college basketball analytics">
-  <meta property="og:site_name" content="mbbstats">
+  <meta property="og:site_name" content="MBB Stats">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Games | mbbstats">
+  <meta property="og:title" content="Games | MBB Stats">
   <meta property="og:description" content="Free and accessible college basketball analytics">
   <meta property="og:image" content="https://mbbstats.com/img/og.jpg">
   <meta name="twitter:card" content="summary_large_image">
@@ -168,7 +168,7 @@
 <body>
 
 <nav>
-  <a href="index.html" class="nav-brand"><img src="img/logo.png" alt="mbbstats logo">mbbstats</a>
+  <a href="index.html" class="nav-brand"><img src="img/logo.png" alt="MBB Stats logo">MBB Stats</a>
 </nav>
 
 <div class="container">
@@ -231,7 +231,7 @@ const setStatus = (t) => { $("gs-status").textContent = t; };
 const team = (tid) => TEAMS[tid] ?? { name: String(tid), short: String(tid), conf: "", rank: null };
 const pct = (m, a) => (a ? (100 * m / a).toFixed(1) : "—");
 const shortName = (n) => { const p = n.split(" "); return p.length > 1 ? `${p[0][0]}. ${p.slice(1).join(" ")}` : n; };
-const LOGO_ICON = `<img src="img/logo.png" alt="mbbstats">`;
+const LOGO_ICON = `<img src="img/logo.png" alt="MBB Stats">`;
 const dayLabel = (d, opts) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", opts);
 const todayET = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 const rankTag = (tid) => { const r = team(tid).rank; return r != null && r <= 25 ? `<span class="gs-rk">${r}</span>` : ""; };
@@ -350,7 +350,7 @@ function upcomingCard(gm) {
     ${teamCell(side.tid, CURRENT_RECORD[side.tid] ?? "0-0")}
     <span class="gs-wp">${p ? Math.round(prob * 100) + "%" : ""}</span></div>`;
   const when = [startText(gm), gm.tv].filter(Boolean).join(" · ");
-  const ours = p ? `<span class="gs-line" title="mbbstats">${LOGO_ICON}<b>${spreadText(p)}</b></span>` : "";
+  const ours = p ? `<span class="gs-line" title="MBB Stats">${LOGO_ICON}<b>${spreadText(p)}</b></span>` : "";
   const market = gm.line ? `<span class="gs-line" title="${escHtml(gm.line.provider ?? "")}">${escHtml(gm.line.details)}</span>` : "";
   return `<a class="gs-card up" href="${pageUrl({ game: gm.g })}" data-game="${gm.g}">
     ${row(gm.away, p?.prob)}${row(gm.home, p ? 1 - p.prob : null)}
@@ -377,7 +377,7 @@ function renderList() {
   VIEW++;
   $("gs-game").hidden = true;
   $("gs-list").hidden = false;
-  document.title = "Games | mbbstats";
+  document.title = "Games | MBB Stats";
   renderStrip();
   const day = [...GAMES, ...UPCOMING].filter((g) => g.d === DATE && matchesConf(g)).sort(byStart);
   const confs = powerConfs();
@@ -575,7 +575,7 @@ function openView(gm, title) {
   el.innerHTML = "";
   setStatus("Loading…");
   window.scrollTo(0, 0);
-  document.title = `${title} | mbbstats`;
+  document.title = `${title} | MBB Stats`;
   return { view, el };
 }
 

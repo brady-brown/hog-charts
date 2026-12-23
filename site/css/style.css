@@ -419,9 +419,6 @@ details[open] summary { border-bottom: 1px solid var(--line); }
 .home-hero .wordmark {
   font-size: 3.2rem; font-weight: 900; letter-spacing: -.04em; line-height: 1;
 }
-.home-hero .tagline {
-  color: var(--muted); font-size: 1.05rem; margin-top: 6px;
-}
 .feature-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
