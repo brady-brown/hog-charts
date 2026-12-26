@@ -224,7 +224,7 @@
       <div class="hm-game" data-href="${gameHref(u.g, season)}">
         ${row(u.away, u.away_pts, u.away_top)}${row(u.home, u.home_pts, u.home_top)}</div>
       <div class="hm-chips">
-        <div class="hm-chip"><b>${escHtml(T(u.fav).abbr ?? T(u.fav).short)} -${u.spread}</b><span>${escHtml(u.provider ?? "")}</span></div>
+        <div class="hm-chip"><b>${escHtml(T(u.fav).abbr ?? T(u.fav).short)} -${u.spread}</b><span>${u.provider === "model" ? `<img src="img/logo.png" alt="MBB Stats" title="MBB Stats" style="height:16px;vertical-align:-3px">` : escHtml(u.provider ?? "")}</span></div>
         <div class="hm-chip hot"><b>+${u.beat_by}</b><span>vs spread</span></div></div>
       <div class="hm-matchup"><a href="${gameHref(u.g, season)}">${escHtml(T(u.away).short)} @ ${escHtml(T(u.home).short)} · Final →</a></div>
     </div>`);

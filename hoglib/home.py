@@ -2,10 +2,13 @@
 
     statlines  the best individual lines from the last completed day, scored
                PTS + REB + AST + STL + BLK (points break ties). Top 8 kept.
-    upset      that day's biggest upset against the closing line: how far the
-               underdog beat the spread, preferring underdogs that won outright
-               (a 20-point favorite winning by 50 is far from the spread but
-               isn't an upset). Falls back to the biggest underdog cover.
+    upset      that day's biggest upset: first among games with a top-25 team
+               (Net rank going into the day, rank-history.json), then any game.
+               An upset = the underdog won outright; bigger = the favorite was
+               favored by more (closing line, else our pregame spread). If nobody
+               won outright, the underdog that beat the number by the most.
+    upsets     every outright upset that day in that order (top 25 first), for
+               the post kit; upset = upsets[0].
     best_game  today's game between the two best teams by average Net rating
                (Team Stats, team-stats-all.json).
 
@@ -76,25 +79,53 @@ def _closing_lines(games_dir, lines_frame):
     return close
 
 
-def _upset(finals, close):
-    best = None
+def _closing_or_model(games_dir, lines_frame):
+    """game_id → (home spread, provider): the closing line, else our pregame spread."""
+    spreads = {}
+    log = _load(os.path.join(games_dir, "lines.json"))
+    if log:
+        for row in log["games"]:
+            r = dict(zip(log["cols"], row))
+            if r.get("model_spread") is not None:
+                spreads[r["g"]] = (r["model_spread"], "model")
+    spreads.update(_closing_lines(games_dir, lines_frame))
+    return spreads
+
+
+def _pregame_top(season_dir, day, stats, n=25):
+    """Team ids ranked top-n going into `day`: the rank-history entry built that
+    morning (or the latest before it), else today's table."""
+    hist = _load(os.path.join(season_dir, RANK_HISTORY), {})
+    then = max((d for d in hist if d <= day), default=None)
+    if then:
+        return set(hist[then][:n])
+    rows = sorted((t for t in stats["team_stats"] if t.get("rank") is not None), key=lambda t: t["rank"])
+    return {t["team_id"] for t in rows[:n]}
+
+
+def _upsets(finals, spreads, top, d1):
+    """Outright upsets in order (games with a pregame top-25 team first, then by
+    spread), then the underdogs that covered, by how far they beat the number.
+    D-I vs D-I games only (d1 = the team ids in team-stats-all)."""
+    outright, covers = [], []
     for g, _d, away, away_pts, home, home_pts, *_ in finals:
-        if g not in close or close[g][0] == 0:
+        if g not in spreads or spreads[g][0] == 0 or away not in d1 or home not in d1:
             continue
-        spread, provider = close[g]
+        spread, provider = spreads[g]
         margin = home_pts - away_pts                     # home margin
         home_dog = spread > 0                            # home line > 0 → home is the underdog
         dog, fav = (home, away) if home_dog else (away, home)
         dog_margin = margin if home_dog else -margin
-        beat_by = dog_margin - (-abs(spread))            # how far the underdog beat the number
+        beat_by = dog_margin + abs(spread)               # how far the underdog beat the number
         if beat_by <= 0:
             continue
-        cand = {"g": g, "dog": dog, "fav": fav, "spread": abs(spread), "provider": provider,
-                "dog_margin": dog_margin, "beat_by": beat_by, "outright": dog_margin > 0}
-        if best is None or (cand["outright"], cand["beat_by"]) > (best["outright"], best["beat_by"]):
-            best = cand
-    return best
-
+        cand = {"g": g, "dog": dog, "fav": fav, "spread": round(abs(spread), 1), "provider": provider,
+                "dog_margin": dog_margin, "beat_by": round(beat_by, 1), "outright": dog_margin > 0,
+                "top25": dog in top or fav in top}
+        (outright if cand["outright"] else covers).append(cand)
+    outright.sort(key=lambda c: (c["top25"], c["spread"], c["beat_by"]), reverse=True)
+    covers.sort(key=lambda c: c["beat_by"], reverse=True)
+    return outright + covers
 
 def _best_game(upcoming, today, net):
     best = None
@@ -180,13 +211,15 @@ def write_home(season_dir, lines_frame=None, now=None):
 
     statlines = _statlines(os.path.join(games_dir, "teams"), day) if day else []
     finals = [row for row in index["games"] if row[1] == day]
-    upset = _upset(finals, _closing_lines(games_dir, lines_frame)) if day else None
-    if upset:
-        row = next(r for r in finals if r[0] == upset["g"])
-        upset.update({"away": row[2], "away_pts": row[3], "home": row[4], "home_pts": row[5],
-                      "away_top": row[6], "home_top": row[7]})       # [name, pts] or None
-
     stats = _load(os.path.join(season_dir, "team-stats-all.json"), {"team_stats": []})
+    upsets = (_upsets(finals, _closing_or_model(games_dir, lines_frame), _pregame_top(season_dir, day, stats),
+                       {t["team_id"] for t in stats["team_stats"]})
+              if day else [])
+    for card in upsets:
+        row = next(r for r in finals if r[0] == card["g"])
+        card.update({"away": row[2], "away_pts": row[3], "home": row[4], "home_pts": row[5],
+                     "away_top": row[6], "home_top": row[7]})       # [name, pts] or None
+    upset = upsets[0] if upsets else None
     net = {t["team_id"]: t["net_eff"] for t in stats["team_stats"] if t.get("net_eff") is not None}
     upcoming = _load(os.path.join(games_dir, "upcoming.json"), {"games": []})
     best_game = _best_game(upcoming, today, net)
@@ -196,14 +229,14 @@ def write_home(season_dir, lines_frame=None, now=None):
     slate = sorted((r for r in upcoming.get("games", []) if r[1] == today), key=lambda r: (r[6], r[2] or ""))
 
     ids = {s["tid"] for s in statlines} | {s["oid"] for s in statlines if s.get("oid") is not None}
-    for card in (upset, best_game):
+    for card in (*upsets, best_game):
         if card:
             ids |= {card["away"], card["home"]}
     ids |= {t["tid"] for t in (top10 or {}).get("teams", [])}
     ids |= {r[3] for r in slate} | {r[4] for r in slate}
     ids |= {r["tid"] for r in scorers if r.get("tid") is not None}
     out = {"built": now.isoformat(timespec="minutes"), "day": day, "today": today,
-           "statlines": statlines, "upset": upset, "best_game": best_game,
+           "statlines": statlines, "upset": upset, "upsets": upsets[:10], "best_game": best_game,
            "top10": top10, "slate": slate, "scorers": scorers, "teams": _teams(ids, index, upcoming, stats)}
     with open(os.path.join(season_dir, "home.json"), "w") as handle:
         handle.write(json.dumps(sanitize_for_json(out), separators=(",", ":"), allow_nan=False))

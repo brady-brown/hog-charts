@@ -296,5 +296,7 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
-  window.GameGraphic = { draw, save, STYLES };
+  // Drawing helpers, shared with js/post-cards.js.
+  const util = { loadImage, roundRect, fitFont, drawContain, drawJersey, Y_TOP };
+  window.GameGraphic = { draw, save, STYLES, util };
 })();
