@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Post Kit | MBB Stats</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" type="image/png" href="img/favicon.png">
+  <style>
+    .pk-group { margin: 28px 0 8px; }
+    .pk-group h2 { font-size: 1.1rem; margin: 0 0 12px; }
+    .pk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+    .pk-item { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+    .pk-item canvas { width: 100%; height: auto; display: block; border-radius: 8px; }
+    .pk-item .pk-name { font-size: .78rem; color: var(--muted); margin: 8px 0 6px; word-break: break-word; }
+    .pk-item button { font: inherit; font-size: .8rem; font-weight: 700; padding: 6px 10px; border-radius: 8px;
+                      border: 1px solid var(--line); background: var(--card2); cursor: pointer; }
+    #pk-status { color: var(--muted); }
+  </style>
+</head>
+<body>
+<!-- Daily post kit: every candidate graphic for the day, drawn in the browser.
+     Not linked from the nav; make_posts.py renders this page and saves each canvas
+     into a dated folder. ?day=YYYY-MM-DD is informational (home.json decides the day). -->
+<div class="container">
+  <h1 style="margin-top:28px">Post Kit</h1>
+  <div id="pk-status">Loading…</div>
+  <div id="pk-out"></div>
+</div>
+<script src="js/common.js"></script>
+<script src="js/court.js"></script>
+<script src="js/games.js"></script>
+<script src="js/predict.js"></script>
+<script src="js/game-graphic.js"></script>
+<script src="js/post-cards.js"></script>
+<script>
+const ITEMS = [];                    // {group, file, canvas} — read by make_posts.py
+let resolveDone;
+window.POSTKIT_DONE = new Promise((r) => { resolveDone = r; });
+window.POSTKIT_ITEMS = ITEMS;
+
+const GROUPS = {};
+function slot(group, file) {
+  if (!GROUPS[group]) {
+    const sec = document.createElement("div");
+    sec.className = "pk-group";
+    sec.innerHTML = `<h2>${escHtml(group)}</h2><div class="pk-grid"></div>`;
+    document.getElementById("pk-out").appendChild(sec);
+    GROUPS[group] = sec.querySelector(".pk-grid");
+  }
+  const item = document.createElement("div");
+  item.className = "pk-item";
+  const canvas = document.createElement("canvas");
+  canvas.width = PostCards.W; canvas.height = PostCards.H;
+  item.innerHTML = `<div class="pk-name">${escHtml(file)}</div>`;
+  item.prepend(canvas);
+  const btn = document.createElement("button");
+  btn.textContent = "Download";
+  btn.onclick = () => GameGraphic.save(canvas, file);
+  item.appendChild(btn);
+  GROUPS[group].appendChild(item);
+  ITEMS.push({ group, file, canvas });
+  return canvas;
+}
+const fileSafe = (s) => String(s).replace(/[\\/:*?"<>|]+/g, "").trim();
+const pad2 = (i) => String(i + 1).padStart(2, "0");
+const SHOTS = new Map();
+async function teamShots(teamName) {
+  const slug = slugify(teamName);
+  if (!SHOTS.has(slug)) SHOTS.set(slug, await loadJSON(`data/shots/${slug}.json`).catch(() => null));
+  return SHOTS.get(slug);
+}
+const noShots = { mx: [], my: [], hx: [], hy: [] };
+async function gameShots(teamName, gameId, playerName = null) {
+  const data = await teamShots(teamName);
+  const gi = data?.games?.findIndex((g) => g.id === gameId) ?? -1;
+  if (gi < 0) return noShots;
+  if (playerName == null) return shotsXY(data.shots, (g) => g === gi);
+  const pi = data.players?.indexOf(playerName) ?? -1;
+  return pi < 0 ? noShots : shotsXY(data.shots, (g, p) => g === gi && p === pi);
+}
+
+async function main() {
+  const seasons = await loadJSON("data/seasons.json") ?? [];
+  const SEASON = seasons[0];
+  const [home, stats, predictor, players, hist] = await Promise.all([
+    loadJSON(`data/${SEASON}/home.json`), loadJSON(`data/${SEASON}/team-stats-all.json`),
+    loadJSON(`data/${SEASON}/predictor.json`), loadJSON(`data/${SEASON}/player-stats-all.json`),
+    loadJSON(`data/${SEASON}/rank-history.json`).catch(() => null)]);
+  if (!home) { document.getElementById("pk-status").textContent = "No home.json."; resolveDone(); return; }
+  const T = (tid) => home.teams?.[tid] ?? { name: String(tid), short: String(tid), abbr: String(tid) };
+  const statRow = new Map((stats?.team_stats ?? []).map((t) => [t.team_id, t]));
+  const ROWS = new Map((players?.players ?? []).map((p) => [p.id, p]));
+  const rankOf = (tid) => statRow.get(tid)?.rank ?? null;
+  const top25 = (tid) => { const r = rankOf(tid); return r != null && r <= 25 ? r : null; };
+  const abbr = (tid) => T(tid).abbr ?? T(tid).short;
+  document.getElementById("pk-status").textContent =
+    `Results from ${home.day ?? "—"} · slate for ${home.today} · data built ${home.built}`;
+  const jobs = [];
+
+  // 1 — top performances: each of the day's best lines, light and wood courts.
+  const G1 = "1 Top performances";
+  (home.statlines ?? []).slice(0, 8).forEach((s, i) => {
+    for (const style of ["light", "wood"]) {
+      const canvas = slot(G1, `${pad2(i)} ${fileSafe(s.name)} (${style}).png`);
+      jobs.push(async () => {
+        const file = await Games.teamFile(SEASON, s.tid);
+        const game = file?.games.find((g) => g.g === s.g);
+        const line = game?.players.find((p) => p.id === s.pid);
+        if (!game || !line) return;
+        const positions = { G: "Guard", F: "Forward", C: "Center" };
+        const player = ROWS.get(s.pid) ?? { id: s.pid, n: s.name, pos: positions[s.pos] ?? s.pos };
+        const shots = await gameShots(file.t, s.g, player.n);
+        await GameGraphic.draw(canvas, {
+          jersey: { color: file.colors?.[0], alt: file.colors?.[1], number: player.jn ?? line.jn },
+          title: player.n, sub: { logo: logoUrl(s.tid), text: file.t },
+          chips: [player.jn ? `#${player.jn}` : null, player.pos, player.exp],
+          game, line, shots,
+        }, style);
+      });
+    }
+  });
+
+  // 2 — upsets, in the home page's order (top-25 games first).
+  const G2 = "2 Upsets";
+  const upsets = home.upsets?.length ? home.upsets : (home.upset ? [home.upset] : []);
+  // Ranks going into the game: the rank-history entry built that morning (else today's).
+  const before = Object.keys(hist ?? {}).filter((d) => d <= home.day).sort().pop();
+  const pregame = before ? new Map(hist[before].map((tid, i) => [tid, i + 1])) : null;
+  const rankThen = (tid) => (pregame ? pregame.get(tid) ?? null : rankOf(tid));
+  upsets.slice(0, 10).forEach((u, i) => {
+    const winner = u.away_pts > u.home_pts ? u.away : u.home;
+    const tag = `${pad2(i)} ${fileSafe(T(u.dog).short)} ${u.outright ? "over" : "covers vs"} ${fileSafe(T(u.fav).short)}${u.top25 ? " (top 25)" : ""}`;
+    const card = slot(G2, `${tag} (card).png`);
+    const teamCanvas = slot(G2, `${tag} (${fileSafe(T(winner).short)} chart).png`);
+    jobs.push(async () => {
+      const sides = [];
+      for (const [tid, pts, top] of [[u.away, u.away_pts, u.away_top], [u.home, u.home_pts, u.home_top]]) {
+        const file = await Games.teamFile(SEASON, tid);
+        const game = file?.games.find((g) => g.g === u.g);
+        const shots = file ? await gameShots(file.t, u.g) : noShots;
+        const tot = game?.totals;
+        sides.push({ tid, name: T(tid).short, abbr: abbr(tid), rank: rankThen(tid), record: T(tid).record,
+                     pts, top, shots, won: tid === winner, dog: tid === u.dog,
+                     fg: tot ? `${Games.shootLine(tot.fgm, tot.fga)} FG · ${Games.shootLine(tot.tpm, tot.tpa)} 3P` : "",
+                     file, game });
+      }
+      await PostCards.upset(card, { day: home.day, label: !u.outright ? "Cover" : i === 0 ? "Biggest upset" : "Upset",
+                                    provider: u.provider, spread: u.spread, beatBy: u.beat_by,
+                                    fav: abbr(u.fav), teams: sides });
+      const w = sides.find((s) => s.won);
+      if (w?.game) {
+        const conf = statRow.get(w.tid)?.conf ?? "";
+        await GameGraphic.draw(teamCanvas, {
+          image: { src: logoUrl(w.tid), fit: "contain" }, title: w.file.t, sub: { logo: null, text: conf },
+          chips: [w.record], game: w.game, line: w.game.totals, shots: w.shots,
+        }, "light");
+      }
+    });
+  });
+
+  // 3 — today's slate: best games, power-conference games, biggest model-vs-line gaps.
+  const G3 = "3 Today's slate";
+  const P = predictor ? { model: predictor.model, byId: new Map(predictor.teams.map((t) => [t.team_id, t])) } : null;
+  const games = (home.slate ?? []).map((r) => {
+    const [g, , start, away, homeT, neutral, tbd, tv, , provider, details, homeSpread] = r;
+    const gm = { g, start, tbd, tv, away, home: homeT, neutral, provider, details, homeSpread };
+    const a = P?.byId.get(away), h = P?.byId.get(homeT);
+    if (a && h) {
+      const p = predictGame(P.model, a, h, neutral ? "neutral" : "home2");
+      gm.p = p;
+      gm.fav = p.spread >= 0 ? away : homeT;
+      gm.favProb = Math.max(p.prob, 1 - p.prob);
+      gm.modelHome = -p.spread;                      // home margin → home line = -margin
+      if (homeSpread != null) gm.edge = Math.abs(homeSpread - (-gm.modelHome));
+    }
+    // A game is as good as its weaker team: the lower of the two Net ratings.
+    const na = statRow.get(away)?.net_eff, nh = statRow.get(homeT)?.net_eff;
+    gm.minNet = na != null && nh != null ? Math.min(na, nh) : -999;
+    return gm;
+  });
+  const byTip = (a, b) => (a.start && !a.tbd ? Date.parse(a.start) : Infinity) - (b.start && !b.tbd ? Date.parse(b.start) : Infinity) || a.g - b.g;
+  const lineText = (gm) => gm.details ? `${(gm.provider ?? "").replace("Draft Kings", "DK")} ${gm.details}`.trim() : "";
+  const row = (gm, withEdge = false) => ({
+    time: gm.tbd || !gm.start ? "TBD" : gameTime(gm.start), tv: gm.tv,
+    away: { tid: gm.away, abbr: abbr(gm.away), rank: top25(gm.away) },
+    home: { tid: gm.home, abbr: abbr(gm.home), rank: top25(gm.home) },
+    neutral: gm.neutral, favAbbr: gm.p ? abbr(gm.fav) : null, favProb: gm.favProb,
+    spread: gm.p ? (Math.abs(gm.p.spread) < 0.05 ? "PK" : `-${Math.abs(gm.p.spread).toFixed(1)}`) : "",
+    line: lineText(gm), edge: withEdge && gm.edge != null ? `${gm.edge.toFixed(1)} pts` : null,
+  });
+  const slateCard = (file, spec) => { const c = slot(G3, file); jobs.push(() => PostCards.slate(c, { day: home.today, label: "Today's slate", ...spec })); };
+  if (games.length) {
+    const best = [...games].sort((a, b) => b.minNet - a.minNet).slice(0, 7).sort(byTip);
+    slateCard("01 Best games.png", { rows: best.map((g) => row(g)) });
+    const power = new Set(["ACC", "Big Ten", "Big 12", "SEC", "Big East", ...(SEASON <= 2024 ? ["Pac-12"] : [])]);
+    const pw = games.filter((g) => power.has(statRow.get(g.away)?.conf) || power.has(statRow.get(g.home)?.conf)).sort(byTip);
+    for (let k = 0, page = 1; k < pw.length; k += 8, page++) {
+      const pages = Math.ceil(pw.length / 8);
+      slateCard(`02 Power Five Games${pages > 1 ? ` (${page} of ${pages})` : ""}.png`,
+                { sub: "Power Five Games", rows: pw.slice(k, k + 8).map((g) => row(g)) });
+    }
+    const edges = games.filter((g) => g.edge != null).sort((a, b) => b.edge - a.edge).slice(0, 7);
+    if (edges.length) slateCard("03 Model vs line.png", { sub: "Model vs line", rows: edges.map((g) => row(g, true)) });
+  }
+
+  // 4 — the top 25 by Net rating, with movement over the last week.
+  const G4 = "4 Rankings";
+  const ranked = (stats?.team_stats ?? []).filter((t) => t.rank != null && t.rank <= 25).sort((a, b) => a.rank - b.rank);
+  if (ranked.length) {
+    const days = Object.keys(hist ?? {}).filter((d) => d < home.today).sort();
+    const cutoff = new Date(`${home.today}T12:00:00`); cutoff.setDate(cutoff.getDate() - 7);
+    const then = days.filter((d) => d <= cutoff.toISOString().slice(0, 10)).pop() ?? days[0];
+    const prev = then ? new Map(hist[then].map((tid, i) => [tid, i + 1])) : new Map();
+    const c = slot(G4, "01 Top 25 Net rating.png");
+    jobs.push(() => PostCards.top25(c, { day: home.today, label: "Top 25", sub: "Net rating", rows: ranked.map((t) => ({
+      rank: t.rank, move: prev.has(t.team_id) ? prev.get(t.team_id) - t.rank : null, tid: t.team_id,
+      name: t.short ?? t.team, conf: t.conf, record: t.record?.replace("–", "-"), net: t.net_eff })) }));
+  }
+
+  for (const job of jobs) { try { await job(); } catch (e) { console.error(e); } }
+  document.getElementById("pk-status").textContent += ` · ${ITEMS.length} graphics`;
+  resolveDone(ITEMS.length);
+}
+main().catch((e) => { console.error(e); resolveDone(0); });
+</script>
+</body>
+</html>

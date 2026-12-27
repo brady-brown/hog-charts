@@ -6,8 +6,13 @@ on:
   # day. GitHub's own `schedule` was removed 2026-11-22: it started the 2:17 /
   # 6:17 AM CST crons 8–10 h late, so the site rebuilt at midday (half-played
   # days, mid-day data churn). If the external trigger ever stops, the site
-  # stops updating — re-add a cron here or run it from the Actions tab.
+  # stops updating — so the schedule below is a backup only.
   workflow_dispatch:        # the nightly trigger + manual runs from GitHub UI
+  # Backup: fires daily (often hours late — fine for a backup) and builds only
+  # when no "chore: nightly site rebuild" commit has landed today (Eastern),
+  # i.e. when the 10:15 UTC dispatch didn't fire or its build failed.
+  schedule:
+    - cron: "30 14 * * *"
   # NOTE: no `push` trigger. A full build is ~28 min; firing it on every commit
   # burned the private-repo Actions minutes quota (2,000/mo) and got runs
   # cancelled mid-flight. Nightly + manual keeps us well under the limit.
@@ -19,7 +24,33 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Scheduled runs only: did today's nightly already land on main?
+  gate:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    outputs:
+      built_today: ${{ steps.check.outputs.built_today }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 40
+      - id: check
+        run: |
+          today=$(TZ=America/New_York date +%F)
+          if TZ=America/New_York git log -40 --format='%cd %s' --date=format-local:%F \
+               | grep -q "^$today chore: nightly site rebuild"; then
+            echo "Today's nightly already ran — backup skips."
+            echo "built_today=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No nightly commit today — backup builds."
+            echo "built_today=false" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    needs: gate
+    # Manual/dispatch runs always build (gate is skipped for them); the backup
+    # schedule builds only when the gate found no nightly commit today.
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.gate.outputs.built_today == 'false') }}
     runs-on: ubuntu-latest
     # Cap runaway/hung runs (a step occasionally hangs and ran 1h+). Normal
     # full-season build is ~40 min (scout alone ~18), so 55 leaves headroom
