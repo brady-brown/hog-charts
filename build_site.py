@@ -265,6 +265,7 @@ TEAM_STATS_OUTPUT_COLS = [
     "opp_efg", "opp_fg3", "opp_par3", "opp_ftr",
     "tovp", "opp_tovp", "orbp", "drbp", "astp", "ast_to",
     "ppp", "opp_ppp",
+    "d2", "d3", "opp_d2", "opp_d3",
 ]
 team_identity_df = net_ratings_df[
     [c for c in TEAM_IDENTITY_COLS if c in net_ratings_df.columns]
@@ -369,6 +370,16 @@ def build_team_stats_json(csv_path, identity_df, net_ratings_csv_path, scope):
         df["pace"] = df["pace_adj"].round(1).fillna(df["pace"])
 
     df["games"] = g.astype("Int64")
+
+    # Average distance (ft) of 2PA / 3PA, taken and allowed — build_shot_diet.py,
+    # current season only (past seasons have no file, so the keys are left out).
+    suffix = {"reg": ""}.get(scope, f"_{scope}")
+    dist_csv = os.path.join(PROJECT_ROOT, f"shot_diet_team_{SEASON}{suffix}.csv")
+    if os.path.exists(dist_csv):
+        dist = pd.read_csv(dist_csv).rename(columns={
+            "avg_2pa_dist": "d2", "avg_3pa_dist": "d3",
+            "opp_avg_2pa_dist": "opp_d2", "opp_avg_3pa_dist": "opp_d3"})
+        df = df.merge(dist[["team_id", "d2", "d3", "opp_d2", "opp_d3"]], on="team_id", how="left")
 
     # Ranks are recomputed within the scope from its own re-solved ratings.
     df["rank"]     = df["net_eff"].rank(ascending=False, method="min").astype("Int64")

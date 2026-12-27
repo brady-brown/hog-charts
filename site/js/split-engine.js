@@ -166,6 +166,7 @@ const SplitEngine = (() => {
         par3: r3(div(o[S.tpa], o[S.fga])), ftr: r3(div(o[S.fta], o[S.fga])),
         opp_efg: r3(div(v[S.fgm] + 0.5 * v[S.tpm], v[S.fga])), opp_fg3: r3(div(v[S.tpm], v[S.tpa])),
         opp_par3: r3(div(v[S.tpa], v[S.fga])), opp_ftr: r3(div(v[S.fta], v[S.fga])),
+        d2: null, d3: null, opp_d2: null, opp_d3: null,   // shot distances: season files only
         tovp: r1(100 * div(o[S.tov], a.poss)), opp_tovp: r1(100 * div(v[S.tov], a.oppPoss)),
         orbp: r1(100 * div(o[S.orb], o[S.orb] + v[S.drb])), drbp: r1(100 * div(o[S.drb], o[S.drb] + v[S.orb])),
         astp: r1(100 * div(o[S.ast], o[S.fgm])), ast_to: r2(div(o[S.ast], o[S.tov])),
