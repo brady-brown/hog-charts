@@ -37,6 +37,7 @@ from hoglib.home import EASTERN, write_home
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.join(ROOT, "site")
 REPO = "https://github.com/brady-brown/hog-charts.git"
+REF = "refs/remotes/postkit/main"
 OUT_ROOT = os.path.expanduser("~/Desktop/MBB Stats Posts")
 
 
@@ -52,8 +53,9 @@ def stage_data(dest, local):
     if local:
         seasons = json.load(open(os.path.join(SITE, "data", "seasons.json")))
     else:
-        git("fetch", "--quiet", REPO, "main")
-        seasons = json.loads(git("show", "FETCH_HEAD:site/data/seasons.json"))
+        # A named ref, not FETCH_HEAD: an editor's background fetch can overwrite FETCH_HEAD.
+        git("fetch", "--quiet", REPO, f"+main:{REF}")
+        seasons = json.loads(git("show", f"{REF}:site/data/seasons.json"))
     season = seasons[0]
     paths = ["site/data/seasons.json", "site/data/shots", f"site/data/{season}/games"] + [
         f"site/data/{season}/{name}.json"
@@ -67,7 +69,7 @@ def stage_data(dest, local):
                 os.makedirs(os.path.dirname(dst), exist_ok=True)
                 shutil.copy2(src, dst)
     else:
-        blob = git("archive", "--format=tar", "FETCH_HEAD", *paths, binary=True)
+        blob = git("archive", "--format=tar", REF, *paths, binary=True)
         with tarfile.open(fileobj=io.BytesIO(blob)) as tar:
             tar.extractall(dest, filter="data")
     return season, os.path.join(dest, "site", "data")

@@ -19,9 +19,11 @@ SITE_URL = "https://mbbstats.com"
 
 # Tool pages. Not listed: player/team (added per id below), game-chart pages
 # (need an id), scout-report (redirects to the team page's Scout tab).
-STATIC_PAGES = ["", "games.html", "prediction.html", "net-ratings.html", "player-stats.html",
-                "lineup-stats.html", "postseason.html",
-                "shot-charts.html", "glossary.html"]
+# Extensionless, like each page's canonical tag: Cloudflare Pages answers /games and
+# sends /games.html there with a redirect, so the short form is the one to index.
+STATIC_PAGES = ["", "games", "prediction", "net-ratings", "player-stats",
+                "lineup-stats", "postseason",
+                "shot-charts", "glossary"]
 
 RECENT_SEASONS = 2   # players/teams from the live season and the one before it
 
@@ -47,8 +49,8 @@ def write_sitemap(site_dir):
 
     today = date.today().isoformat()
     urls = [f"{SITE_URL}/{page}" for page in STATIC_PAGES]
-    urls += [f"{SITE_URL}/team.html?id={tid}" for tid in sorted(team_ids)]
-    urls += [f"{SITE_URL}/player.html?id={pid}" for pid in sorted(player_ids)]
+    urls += [f"{SITE_URL}/team?id={tid}" for tid in sorted(team_ids)]
+    urls += [f"{SITE_URL}/player?id={pid}" for pid in sorted(player_ids)]
     body = "\n".join(f"  <url><loc>{escape(u)}</loc><lastmod>{today}</lastmod></url>" for u in urls)
     xml = ('<?xml version="1.0" encoding="UTF-8"?>\n'
            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'

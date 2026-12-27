@@ -156,6 +156,22 @@ function chartLink(href, title = "Shot chart") {
 // Follow a link from script (a row click) — out of the frame when embedded.
 function goTo(href) { (EMBEDDED ? window.top : window).location.href = href; }
 
+// ── Canonical address for search engines ────────────────────────────────────
+// Tool pages carry a static <link rel="canonical"> in their <head>. Team and
+// player pages render from ?id=, so theirs is set here: the extensionless path
+// (Cloudflare Pages redirects *.html to it) with only ?id= — the same URL the
+// sitemap lists (hoglib/sitemap.py), whatever season/tab the visitor picked.
+(function setCanonical() {
+  if (document.querySelector('link[rel="canonical"]')) return;
+  const page = location.pathname.replace(/\.html$/, "").split("/").pop();
+  const id = new URLSearchParams(location.search).get("id");
+  if (!["team", "player"].includes(page) || !id) return;
+  const link = document.createElement("link");
+  link.rel = "canonical";
+  link.href = `https://mbbstats.com/${page}?id=${encodeURIComponent(id)}`;
+  document.head.appendChild(link);
+})();
+
 // ── Site navigation (single source of truth) ────────────────────────────────
 // The link list lives here so adding/renaming a page is a one-line edit instead
 // of touching every HTML file. Each page's <nav> ships with only the brand
