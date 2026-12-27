@@ -20,7 +20,8 @@ site/data/{season}/splits/player-games.json — every player line in those games
     {"stats": ["min", "pts", ...],
      "rows": [[game_index, side, athlete_id, *stats], ...]}
 game_index points into team-games.json's "games"; side 0 = that game's home team,
-1 = away. Rows under 1 minute are dropped, as in build_player_stats.py.
+1 = away. Rows under 1 minute are dropped, as in build_player_stats.py. In the
+live season the stats end with "pm" (+/- in that game; null = incomplete stints).
 """
 
 import json
@@ -98,8 +99,12 @@ def write_team_games(season_dir, season, team_box, schedule):
     return out
 
 
-def write_player_games(season_dir, team_games, player_box):
-    """Player lines for the games in team-games.json (pass write_team_games' result)."""
+def write_player_games(season_dir, team_games, player_box, plus_minus=None):
+    """Player lines for the games in team-games.json (pass write_team_games' result).
+
+    plus_minus: hoglib.plusminus.player_games() frame (live season). When given, a
+    "pm" stat is appended to every row — the player's +/- in that game, or null
+    when the game's stints are incomplete (split-engine.js skips those games)."""
     if not team_games:
         return None
     index = {gid: (i, home, away) for i, (gid, home, away) in enumerate(team_games["order"])}
@@ -113,16 +118,23 @@ def write_player_games(season_dir, team_games, player_box):
         box[col] = pd.to_numeric(box[col], errors="coerce").fillna(0)
     box = box[box["minutes"] >= MIN_MINUTES].drop_duplicates(["game_id", "athlete_id"])
 
+    pm = None
+    if plus_minus is not None:
+        pm = {(int(g), int(a)): int(v) for g, a, v in
+              plus_minus[["game_id", "athlete_id", "pm"]].itertuples(index=False)}
     rows = []
     for rec in box.itertuples(index=False):
         gi, home, away = index[int(rec.game_id)]
         tid = int(rec.team_id)
         if tid not in (home, away):
             continue
-        rows.append([gi, 0 if tid == home else 1, int(rec.athlete_id),
-                     *[int(round(getattr(rec, col))) for _, col in PLAYER_STATS]])
+        row = [gi, 0 if tid == home else 1, int(rec.athlete_id),
+               *[int(round(getattr(rec, col))) for _, col in PLAYER_STATS]]
+        if pm is not None:
+            row.append(pm.get((int(rec.game_id), int(rec.athlete_id))))
+        rows.append(row)
     rows.sort(key=lambda r: (r[0], r[1]))
-    out = {"stats": [k for k, _ in PLAYER_STATS], "rows": rows}
+    out = {"stats": [k for k, _ in PLAYER_STATS] + (["pm"] if pm is not None else []), "rows": rows}
     with open(os.path.join(season_dir, "splits", "player-games.json"), "w") as handle:
         handle.write(json.dumps(out, separators=(",", ":")))
     print(f"  splits/player-games.json  — {len(rows):,} player lines")

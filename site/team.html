@@ -150,6 +150,7 @@
 <script src="js/zone-chart.js"></script>
 <script src="js/games.js"></script>
 <script src="js/split-engine.js"></script>
+<script src="js/predict.js"></script>
 <script src="js/resume.js"></script>
 <script src="js/player-card.js"></script>
 <script>
@@ -260,17 +261,17 @@ async function loadOverview() {
 }
 
 // ── Résumé ────────────────────────────────────────────────────────────────
-// Quadrant and venue records, and how far each game moved the team's Net rating,
-// from every D-I game through Selection Sunday (js/resume.js). The live season
-// adds the games still to play, by quadrant.
+// Quadrant and venue records, and wins above bubble per game (WAB, from the
+// season's predictor.json), from every D-I game through Selection Sunday
+// (js/resume.js). The live season adds the games still to play, by quadrant.
 async function loadResume() {
   const status = document.getElementById("tp-resume-status"), body = document.getElementById("tp-resume-body");
   status.textContent = "Loading…"; body.innerHTML = "";
   const season = SEASON, teamId = TEAM_ID, live = season === CUR_SEASON;
-  const [stats, payload, log, net, schedule] = await Promise.all([
+  const [stats, payload, predictor, net, schedule] = await Promise.all([
     loadJSON(`data/${season}/team-stats-all.json`),
     loadJSON(`data/${season}/splits/team-games.json`).catch(() => null),
-    loadJSON(`data/${season}/splits/rating-log.json`).catch(() => null),
+    loadJSON(`data/${season}/predictor.json`).catch(() => null),
     live ? loadJSON(`data/${season}/net.json`).catch(() => null) : null,
     live ? loadJSON(`data/${season}/games/schedule.json`).catch(() => null) : null,
   ]);
@@ -279,7 +280,7 @@ async function loadResume() {
   if (!payload?.games?.length) { status.textContent = "No games yet."; return; }
   const ranks = net?.ranks ?? Object.fromEntries(base.map(r => [r.team_id, r.rank]));
   const ix = SplitEngine.index(payload), end = Resume.selectionSunday(season);
-  const me = Resume.build(SplitEngine.games(ix, { to: end }), ix, ranks, log).get(teamId);
+  const me = Resume.build(SplitEngine.games(ix, { to: end }), ix, ranks, Resume.bubble(predictor)).get(teamId);
   if (!me) { status.textContent = "No games yet."; return; }
   status.textContent = "";
 
@@ -295,22 +296,22 @@ async function loadResume() {
     .filter(g => g.quad);
 
   const rec = ([w, l]) => `${w}–${l}`;
-  const change = v => v == null ? "—" : Math.abs(v) < .05 ? "0.0"
-    : `<span class="${v > 0 ? "gm-win" : "gm-loss"}">${sgn(v)}</span>`;
+  const wabTxt = (v, dec = 2) => v == null ? "—" : (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(dec);
+  const wab = v => v == null ? "—" : `<span class="${v > 0 ? "gm-win" : "gm-loss"}">${wabTxt(v)}</span>`;
   const opp = g => `${g.venue === "A" ? "@" : "vs"} ${teamLink(g.opp, names.get(g.opp) ?? "", season)}
     <span class="rs-rank">${g.rank ? `#${g.rank}` : ""}${g.venue === "N" ? " · N" : ""}</span>`;
-  const head = `<tr><th>Date</th><th>Opp</th><th>Result</th><th title="Net rating after the game minus Net rating going in.">Net change</th></tr>`;
+  const head = `<tr><th>Date</th><th>Opp</th><th>Result</th><th title="Wins above bubble: a win is worth 1 minus a bubble team's chance of winning the same game; a loss costs that chance.">WAB</th></tr>`;
   const playedRow = g => `<tr class="gm-row" data-game="${ix.ids?.[g.gi] ?? ""}">
     <td>${Games.shortDate(g.date)}</td><td>${opp(g)}</td>
     <td><span class="${g.won ? "gm-win" : "gm-loss"}">${g.won ? "W" : "L"}</span> ${g.pts}–${g.oppPts}</td>
-    <td>${change(g.change)}</td></tr>`;
+    <td>${wab(g.wab)}</td></tr>`;
   const aheadRow = g => `<tr class="gm-ahead"><td>${Games.shortDate(g.date)}</td><td colspan="3">${opp(g)}</td></tr>`;
   const byRank = (a, b) => (a.rank ?? 999) - (b.rank ?? 999);
   const table = rows => `<div class="gm-wrap"><table class="gm-tbl">${head}${rows}</table></div>`;
 
-  const rated = me.games.filter(g => g.change != null);
-  const gains = rated.filter(g => g.change > 0).sort((a, b) => b.change - a.change).slice(0, 3);
-  const drops = rated.filter(g => g.change < 0).sort((a, b) => a.change - b.change).slice(0, 3);
+  const rated = me.games.filter(g => g.wab != null);
+  const gains = rated.filter(g => g.wab > 0).sort((a, b) => b.wab - a.wab).slice(0, 3);
+  const drops = rated.filter(g => g.wab < 0).sort((a, b) => a.wab - b.wab).slice(0, 3);
   const resultCard = (title, games) => `<div class="tp-card"><div class="tp-hdr">${title}</div>
     ${games.length ? table(games.map(playedRow).join("")) : `<div class="tp-status">None</div>`}</div>`;
   const quadCard = (q) => {
@@ -324,11 +325,12 @@ async function loadResume() {
   body.innerHTML = `
     <div class="tp-strip rs-strip">${[
       [ranks[teamId] ? `#${ranks[teamId]}` : "—", net ? "NCAA NET" : "Rank"],
+      ...(me.wab != null ? [[wabTxt(me.wab, 1), "WAB"]] : []),
       ...me.q.map((r, i) => [rec(r), `Quad ${i + 1}`]), [rec(me.H), "Home"], [rec(me.A), "Away"], [rec(me.N), "Neutral"],
     ].map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join("")}</div>
     <div class="rs-grid">${resultCard("Biggest gains", gains)}${resultCard("Biggest drops", drops)}</div>
     <div class="rs-grid">${[1, 2, 3, 4].map(quadCard).join("")}</div>
-    <div class="tp-caption">Net change: this site's Net rating after the game minus the rating going in. D-I opponents only, through Selection Sunday.
+    <div class="tp-caption">${me.wab != null ? `WAB: wins above bubble. A win is worth 1 minus a bubble team's chance of winning the same game (the ${Resume.BUBBLE_RANK}th-best team by this site's ratings, same opponent and venue); a loss costs that chance.` : ""} D-I opponents only, through Selection Sunday.
       Quadrants use ${through ? `NCAA NET through ${through}` : "this site's ranks (no NET for this season)"}.</div>`;
   body.onclick = e => {
     if (e.target.closest("a")) return;

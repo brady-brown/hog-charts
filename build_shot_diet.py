@@ -31,7 +31,13 @@ Scopes mirror the player-stats scope masks (game-id sets from the schedule):
     shot_diet_{SEASON}_post.csv     — postseason        (season_type 3 + conf tourneys)
     shot_diet_{SEASON}_conf.csv     — conference        (regular league games)
     shot_diet_{SEASON}_nonconf.csv  — non-conference    (regular games, not league)
-    each: athlete_id, team_id, fga, rim_rate, mid_rate, three_rate
+    each: athlete_id, team_id, fga, rim_rate, mid_rate, three_rate,
+          avg_2pa_dist, avg_3pa_dist
+
+Also the average distance (feet, from the center of the hoop) of the player's
+two- and three-point attempts — the same distance that sorts shots into the
+buckets above. ESPN places shots on a 1-ft grid, so these are good to ~0.5 ft
+on a season's worth of attempts. Blank below MIN_DIST_ATTEMPTS of that kind.
 
 Run:  python build_shot_diet.py            (current season)
       OVERRIDE_SEASON=2025 python build_shot_diet.py
@@ -51,6 +57,8 @@ SEASON = detect_season()
 # Below this many tracked FGA in a scope, the diet is too small a sample to trust,
 # so the rates are left blank (matches the rotation-player focus of the table).
 MIN_TRACKED_FGA = 20
+# Fewest two- (or three-) point attempts for an average distance of that kind.
+MIN_DIST_ATTEMPTS = 10
 
 
 def _game_scopes():
@@ -112,12 +120,14 @@ def _classified_shots():
     shots["is_rim"]   = is_rim[~is_heave].astype(int)
     shots["is_mid"]   = is_mid[~is_heave].astype(int)
     shots["is_three"] = is_three[~is_heave].astype(int)
+    shots["dist"]     = distance[~is_heave]
     return shots
 
 
 def _scope_table(shots, games):
     """One scope's per-(team, player) shot-diet table for a game-id set."""
-    cols = ["athlete_id", "team_id", "fga", "rim_rate", "mid_rate", "three_rate"]
+    cols = ["athlete_id", "team_id", "fga", "rim_rate", "mid_rate", "three_rate",
+            "avg_2pa_dist", "avg_3pa_dist"]
     if not games:
         return pd.DataFrame(columns=cols)
 
@@ -132,6 +142,13 @@ def _scope_table(shots, games):
                          ("is_three", "three_rate")):
         grouped[rate] = np.where(
             enough, (100 * grouped[bucket] / grouped["fga"]).round(1), np.nan)
+
+    # Average attempt distance by kind (two = rim + mid).
+    s = s.assign(is_two=1 - s["is_three"])
+    for flag, out in (("is_two", "avg_2pa_dist"), ("is_three", "avg_3pa_dist")):
+        kind = s[s[flag] == 1].groupby(["team_id", "athlete_id"])["dist"].agg(["mean", "size"])
+        kind[out] = kind["mean"].where(kind["size"] >= MIN_DIST_ATTEMPTS).round(1)
+        grouped = grouped.merge(kind[[out]].reset_index(), on=["team_id", "athlete_id"], how="left")
 
     grouped["fga"] = grouped["fga"].astype(int)
     return (grouped[cols].sort_values("fga", ascending=False)

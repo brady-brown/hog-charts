@@ -318,6 +318,7 @@
 <script src="js/common.js"></script>
 <script src="js/percentile.js"></script>
 <script src="js/split-engine.js"></script>
+<script src="js/predict.js"></script>
 <script src="js/resume.js"></script>
 <script src="js/custom-scope.js"></script>
 <script src="js/court.js"></script>
@@ -364,6 +365,7 @@ const COL_GROUPS = {
   // show a W–L record and sort on wins, then fewest losses.
   resume: [
     { key:"net_rank", label:"NET",  dir:"asc",  dec:0, liveOnly:true, tip:"NCAA NET ranking." },
+    { key:"wab",   label:"WAB",  dir:"desc", signed:true, dec:1, tip:"Wins above bubble: each win is worth 1 minus a bubble team's chance of winning the same game, each loss costs that chance; summed over the team's games." },
     { key:"q1",    label:"Q1",   dir:"desc", rec:true, sep:true, tip:"Quad 1 record: home vs. 1–30, neutral vs. 1–50, away vs. 1–75." },
     { key:"q2",    label:"Q2",   dir:"desc", rec:true, tip:"Quad 2 record: home vs. 31–75, neutral vs. 51–100, away vs. 76–135." },
     { key:"q3",    label:"Q3",   dir:"desc", rec:true, tip:"Quad 3 record: home vs. 76–160, neutral vs. 101–200, away vs. 136–240." },
@@ -503,10 +505,12 @@ async function attachResume(rows) {
   if (!(await CS.load(SEASON, CUR_SEASON, base))) return;
   const games = curScope === "split" ? CS.games()
     : SplitEngine.games(CS.ix, { to: Resume.selectionSunday(SEASON) });
-  const resumes = Resume.build(games, CS.ix, CS.net);
+  const predictor = await loadJSON(`data/${SEASON}/predictor.json`).catch(() => null);
+  const resumes = Resume.build(games, CS.ix, CS.net, Resume.bubble(predictor));
   for (const r of rows) {
     const t = resumes.get(r.team_id);
     r.net_rank = SEASON === CUR_SEASON ? CS.net[r.team_id] ?? null : null;
+    r.wab = t?.wab ?? null;
     const recs = { q1: t?.q[0], q2: t?.q[1], q3: t?.q[2], q4: t?.q[3], rec_h: t?.H, rec_a: t?.A, rec_n: t?.N };
     for (const [key, rec] of Object.entries(recs)) {
       r[key] = rec ? rec[0] - rec[1] / 100 : null;

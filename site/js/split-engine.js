@@ -200,9 +200,12 @@ const SplitEngine = (() => {
       for (const f of ["min", "fga", "fta", "tov", "fgm", "orb", "drb", "reb"]) t[f] += row[3 + P[f]];
       const key = `${id}:${tid}`;
       let a = acc.get(key);
-      if (!a) acc.set(key, a = { id, tid, gp: 0, s: new Array(k).fill(0) });
+      if (!a) acc.set(key, a = { id, tid, gp: 0, pmg: 0, s: new Array(k).fill(0) });
       a.gp++;
-      for (let i = 0; i < k; i++) a.s[i] += row[3 + i];
+      for (let i = 0; i < k; i++) a.s[i] += row[3 + i] ?? 0;
+      // +/- (live season): null where the game's stints are incomplete — those
+      // games count toward neither the total nor the per-game average.
+      if (P.pm != null && row[3 + P.pm] != null) a.pmg++;
     }
 
     const baseP = new Map(basePlayers.map((b) => [b.id, b]));
@@ -240,6 +243,8 @@ const SplitEngine = (() => {
         blkp: r1(rate(s[P.blk], c.fga - c.tpa)),
         _gs100: gs100,
         astdp: null, advsrc: "season", on_off: null, resp: null, rimr: null, midr: null, thr3r: null,
+        d2: null, d3: null,
+        pm: a.pmg ? s[P.pm] : null, pm_pg: a.pmg ? r1(s[P.pm] / a.pmg) : null,
       });
     }
     // BPM proxy: Game Score per 100 team possessions, centered on the minutes-weighted average.

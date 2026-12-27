@@ -270,6 +270,7 @@ const COL_GROUPS = {
     { key:"spg",   label:"SPG",   dir:"desc", tip:"Steals per game" },
     { key:"bpg",   label:"BPG",   dir:"desc", tip:"Blocks per game" },
     { key:"tpg",   label:"TOV",   dir:"asc",  tip:"Turnovers per game" },
+    { key:"pm_pg", label:"+/-",   dir:"desc", signed:true, tip:"Plus-minus per game: points scored minus points allowed while on the floor. Current season; games with incomplete play-by-play are left out." },
     { key:"mpg",   label:"MPG",   dir:"desc", tip:"Minutes per game" },
     { key:"gp",    label:"GP",    dir:"desc", dec:0, tip:"Games played" },
   ],
@@ -282,6 +283,7 @@ const COL_GROUPS = {
     { key:"stl",   label:"STL",   dir:"desc", dec:0, tip:"Steals" },
     { key:"blk",   label:"BLK",   dir:"desc", dec:0, tip:"Blocks" },
     { key:"tov",   label:"TOV",   dir:"asc",  dec:0, tip:"Turnovers" },
+    { key:"pm",    label:"+/-",   dir:"desc", dec:0, signed:true, tip:"Plus-minus: points scored minus points allowed while on the floor. Current season; games with incomplete play-by-play are left out." },
     { key:"min",   label:"MIN",   dir:"desc", dec:0, tip:"Minutes" },
     { key:"gp",    label:"GP",    dir:"desc", dec:0, tip:"Games played" },
   ],
@@ -306,6 +308,8 @@ const COL_GROUPS = {
     { key:"rimr",  label:"Rim%",  dir:"desc", tip:"Shot diet — share of the player's field-goal attempts taken at the rim (restricted area). From play-by-play shot locations; current season only." },
     { key:"midr",  label:"Mid%",  dir:"desc", tip:"Shot diet — share of field-goal attempts that are mid-range two-pointers (everything between the rim and the arc). Current season only." },
     { key:"thr3r", label:"3PA%",  dir:"desc", tip:"Shot diet — share of field-goal attempts taken from three. Rim% + Mid% + 3PA% sum to 100. Current season only." },
+    { key:"d2",    label:"2PA Dist", dir:"desc", tip:"Average distance of the player's two-point attempts, in feet from the basket (min 10 attempts). From play-by-play shot locations; current season only." },
+    { key:"d3",    label:"3PA Dist", dir:"desc", tip:"Average distance of the player's three-point attempts, in feet from the basket (min 10 attempts). From play-by-play shot locations; current season only." },
     { key:"on_off",label:"On/Off",dir:"desc", tip:"Net rating differential on vs. off court (min 200 poss)" },
   ],
   // National Player of the Year model (build_npoy.py). Regular season only, whatever
@@ -691,13 +695,13 @@ function buildHead() {
 // Grouped option list for each filter row's stat picker.
 const STAT_FILTER_GROUPS = [
   ["Scoring & box", [["ppg","PPG"],["rpg","RPG"],["apg","APG"],["spg","SPG"],
-                     ["bpg","BPG"],["tpg","TOV/g"],["mpg","MPG"],["gp","GP"]]],
-  ["Totals", [["pts","PTS"],["tpm","3PM"],["reb","REB"],["ast","AST"],["stl","STL"],["blk","BLK"],["tov","TOV"],["min","MIN"]]],
+                     ["bpg","BPG"],["tpg","TOV/g"],["pm_pg","+/- per game"],["mpg","MPG"],["gp","GP"]]],
+  ["Totals", [["pts","PTS"],["tpm","3PM"],["reb","REB"],["ast","AST"],["stl","STL"],["blk","BLK"],["tov","TOV"],["pm","+/-"],["min","MIN"]]],
   ["Shooting volume", [["fg3m","3PM/g"],["fg3a","3PA/g"],["fg2m","2PM/g"],["fg2a","2PA/g"],
                        ["fgmpg","FGM/g"],["fgapg","FGA/g"],["ftmpg","FTM/g"],["ftapg","FTA/g"]]],
   ["Shooting %", [["ts","TS%"],["efg","eFG%"],["fg","FG%"],["fg3","3P%"],["ft","FT%"],
                   ["par3","3PAr"],["ftr","FTr"]]],
-  ["Shot diet", [["rimr","Rim%"],["midr","Mid%"],["thr3r","3PA%"]]],
+  ["Shot diet", [["rimr","Rim%"],["midr","Mid%"],["thr3r","3PA%"],["d2","2PA Dist"],["d3","3PA Dist"]]],
   ["Advanced", [["usg","USG%"],["resp","Resp%"],["astp","AST%"],["tovp","TOV%"],["orbp","ORB%"],["drbp","DRB%"],
                 ["trbp","TRB%"],["stlp","STL%"],["blkp","BLK%"],["astdp","Ast'd%"],["on_off","On/Off"]]],
 ];
