@@ -466,6 +466,79 @@ function enhanceAllSelects(threshold = SS_THRESHOLD) {
   document.querySelectorAll("select:not([data-no-search])").forEach(s => makeSearchable(s, threshold));
 }
 
+// ── Click-to-sort for every table without its own sorting ────────────────────
+// Player Stats, Team Stats, Lineup Stats and Postseason sort their data
+// themselves (their headers carry data-col); every other table (team page,
+// player card, box scores, scout boards, …) sorts here by reordering its rows,
+// so row click handlers and data attributes ride along. Numbers sort high →
+// low first, text A → Z; click again to flip. Totals rows (.gm-totals) and rows
+// with a cell spanning columns (DNP, games ahead) stay put at the bottom.
+const SORT_MONTHS = ["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
+function sortCellValue(text) {
+  const t = text.replace(/\s+/g, " ").trim();
+  if (!t || t === "—" || t === "-" || /^\d{1,2}:\d{2}\b/.test(t)) return null;   // a tip time: not played yet
+  let m;
+  if ((m = /^([A-Z][a-z]{2}) (\d{1,2})$/.exec(t)) && SORT_MONTHS.includes(m[1].toLowerCase())) {
+    const month = SORT_MONTHS.indexOf(m[1].toLowerCase());
+    return ((month + 3) % 12) * 100 + Number(m[2]);           // season order: Oct … Sep
+  }
+  if ((m = /^([WL]) (\d+) ?[–-] ?(\d+)/.exec(t))) return Number(m[2]) - Number(m[3]);   // W 78–69 → margin
+  if ((m = /^(\d+) ?[–-] ?(\d+)$/.exec(t))) return Number(m[1]) - Number(m[2]) / 1e4;   // 11-23, 10–2, 2025–26
+  // 12.5, +3, −2.0, 45.3%, #7, 1,204, "+2.6 pts", "24.8 ft"
+  const n = /^([+-]?\d+(?:\.\d+)?)(?:%| ?[a-z.]{1,4})?$/i.exec(t.replace(/^#/, "").replace(/^[−–]/, "-").replace(/,/g, ""));
+  if (n) return Number(n[1]);
+  return t.replace(/^(@|vs\.?) /i, "").replace(/^#\d+ /, "").toLowerCase();   // "@ Kentucky", "#3 Name": by name
+}
+// The cell under header position `col`, counting colspans; null if the row has a
+// spanning cell (it can't line up with one column).
+function cellAt(row, col) {
+  let at = 0;
+  for (const cell of row.cells) {
+    if (cell.colSpan > 1) return null;
+    if (at === col) return cell;
+    at += 1;
+  }
+  return null;
+}
+function sortTableBy(th) {
+  const table = th.closest("table");
+  const headRow = th.parentElement;
+  let col = 0;
+  for (const c of headRow.cells) { if (c === th) break; col += c.colSpan; }
+  const rows = [...table.rows].filter(r => r !== headRow && !r.querySelector("th") &&
+                                           r.parentElement === table.rows[table.rows.length - 1].parentElement);
+  if (rows.length < 2) return;
+  rows.forEach((r, i) => { if (r._sortOrd == null) r._sortOrd = i; });
+  const pinned = rows.filter(r => r.classList.contains("gm-totals") || !cellAt(r, col));
+  const sortable = rows.filter(r => !pinned.includes(r));
+  const vals = new Map(sortable.map(r => [r, sortCellValue(cellAt(r, col).textContent)]));
+  // A number column if most of its cells are numbers; the odd text cell in one
+  // (a tip time where a score will be) sorts last.
+  const present = [...vals.values()].filter(v => v != null);
+  const numeric = present.filter(v => typeof v === "number").length * 2 >= present.length;
+  if (numeric) vals.forEach((v, r) => { if (typeof v !== "number") vals.set(r, null); });
+  const dir = th.classList.contains("sort-desc") ? "asc" : th.classList.contains("sort-asc") ? "desc"
+            : numeric ? "desc" : "asc";
+  headRow.querySelectorAll("th").forEach(h => h.classList.remove("sort-asc", "sort-desc"));
+  th.classList.add(dir === "asc" ? "sort-asc" : "sort-desc");
+  sortable.sort((a, b) => {
+    let av = vals.get(a), bv = vals.get(b);
+    if (av == null || bv == null) return av == null && bv == null ? a._sortOrd - b._sortOrd : av == null ? 1 : -1;
+    if (!numeric) { av = String(av); bv = String(bv); }
+    const cmp = numeric ? av - bv : av.localeCompare(bv);
+    return (dir === "asc" ? cmp : -cmp) || a._sortOrd - b._sortOrd;
+  });
+  const parent = rows[0].parentElement;
+  [...sortable, ...pinned.sort((a, b) => a._sortOrd - b._sortOrd)].forEach(r => parent.appendChild(r));
+}
+document.addEventListener("click", e => {
+  const th = e.target.closest("th");
+  if (!th || !th.textContent.trim() || e.target.closest("a, button, input, select")) return;
+  const table = th.closest("table");
+  if (!table || table.querySelector("th[data-col]") || "nosort" in table.dataset) return;
+  sortTableBy(th);
+});
+
 document.addEventListener("DOMContentLoaded", () => {
   populateNav();          // inject shared links before the nav is wrapped/marked
   buildResponsiveNav();
