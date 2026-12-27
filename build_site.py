@@ -265,6 +265,7 @@ TEAM_STATS_OUTPUT_COLS = [
     "opp_efg", "opp_fg3", "opp_par3", "opp_ftr",
     "tovp", "opp_tovp", "orbp", "drbp", "astp", "ast_to",
     "ppp", "opp_ppp",
+    "d2", "d3", "opp_d2", "opp_d3",
 ]
 team_identity_df = net_ratings_df[
     [c for c in TEAM_IDENTITY_COLS if c in net_ratings_df.columns]
@@ -369,6 +370,16 @@ def build_team_stats_json(csv_path, identity_df, net_ratings_csv_path, scope):
         df["pace"] = df["pace_adj"].round(1).fillna(df["pace"])
 
     df["games"] = g.astype("Int64")
+
+    # Average distance (ft) of 2PA / 3PA, taken and allowed — build_shot_diet.py,
+    # current season only (past seasons have no file, so the keys are left out).
+    suffix = {"reg": ""}.get(scope, f"_{scope}")
+    dist_csv = os.path.join(PROJECT_ROOT, f"shot_diet_team_{SEASON}{suffix}.csv")
+    if os.path.exists(dist_csv):
+        dist = pd.read_csv(dist_csv).rename(columns={
+            "avg_2pa_dist": "d2", "avg_3pa_dist": "d3",
+            "opp_avg_2pa_dist": "opp_d2", "opp_avg_3pa_dist": "opp_d3"})
+        df = df.merge(dist[["team_id", "d2", "d3", "opp_d2", "opp_d3"]], on="team_id", how="left")
 
     # Ranks are recomputed within the scope from its own re-solved ratings.
     df["rank"]     = df["net_eff"].rank(ascending=False, method="min").astype("Int64")
@@ -513,6 +524,10 @@ PLAYER_STATS_COLUMN_RENAME_MAP = {
     "rim_rate":              "rimr",
     "mid_rate":              "midr",
     "three_rate":            "thr3r",
+    "avg_2pa_dist":          "d2",
+    "avg_3pa_dist":          "d3",
+    "plus_minus":            "pm",
+    "plus_minus_pg":         "pm_pg",
     # Season totals (Box Score's Totals view).
     "points":                        "pts",
     "three_point_field_goals_made":  "tpm",
@@ -532,7 +547,8 @@ def build_player_stats_json(csv_path, onoff_csv_path, bios_dict=None,
                              min_onoff_possessions=200, label="",
                              team_context_csv_path=None, stint_csv_path=None,
                              assist_share_csv_path=None, min_team_games=0,
-                             points_resp_csv_path=None, shot_diet_csv_path=None):
+                             points_resp_csv_path=None, shot_diet_csv_path=None,
+                             plus_minus_df=None):
     """Read a player-stats CSV, compute derived stats, and return JSON records.
 
     Derived stats added here (not in build_player_stats.py):
@@ -550,6 +566,9 @@ def build_player_stats_json(csv_path, onoff_csv_path, bios_dict=None,
         blk_pct Block % of opponent two-point attempts blocked while on court
         bpm     Box Plus/Minus (a Hollinger Game Score proxy, centered on 0 = average)
         on_off  Net rating on-court minus net rating off-court (from the on/off pipeline)
+        plus_minus / plus_minus_pg  Points for minus against while on the floor, total and
+                per game, over the games whose stints are complete (hoglib.plusminus;
+                plus_minus_df = scope_totals() for this scope, current season only)
 
     The rebound/steal/block rates need opponent totals (team_context_csv_path,
     keyed by team_id) since they compare against what opponents generated.
@@ -823,15 +842,25 @@ def build_player_stats_json(csv_path, onoff_csv_path, bios_dict=None,
     # Precomputed per scope by build_shot_diet.py from play-by-play shot
     # coordinates — current season only, so past seasons come back blank. Keyed
     # by (athlete_id, team_id) to survive mid-season transfers.
-    for _diet_col in ("rim_rate", "mid_rate", "three_rate"):
+    # Also the average distance (ft) of the player's two- and three-point attempts.
+    _diet_cols = ["rim_rate", "mid_rate", "three_rate", "avg_2pa_dist", "avg_3pa_dist"]
+    for _diet_col in _diet_cols:
         player_stats_df[_diet_col] = None
     if shot_diet_csv_path and os.path.exists(shot_diet_csv_path):
-        diet_df = pd.read_csv(
-            shot_diet_csv_path,
-            usecols=["athlete_id", "team_id", "rim_rate", "mid_rate", "three_rate"])
+        diet_df = pd.read_csv(shot_diet_csv_path)
+        diet_df = diet_df[["athlete_id", "team_id", *[c for c in _diet_cols if c in diet_df.columns]]]
         player_stats_df = player_stats_df.drop(
-            columns=["rim_rate", "mid_rate", "three_rate"]).merge(
+            columns=[c for c in _diet_cols if c in diet_df.columns]).merge(
             diet_df, on=["athlete_id", "team_id"], how="left")
+
+    # --- Plus-minus (stint-based, current season) ---
+    player_stats_df["plus_minus"] = None
+    player_stats_df["plus_minus_pg"] = None
+    if plus_minus_df is not None and len(plus_minus_df):
+        player_stats_df = player_stats_df.drop(columns=["plus_minus", "plus_minus_pg"]).merge(
+            plus_minus_df, on=["athlete_id", "team_id"], how="left")
+        player_stats_df["plus_minus_pg"] = player_stats_df["plus_minus"] / player_stats_df["pm_games"]
+        player_stats_df["plus_minus"] = player_stats_df["plus_minus"].round().astype("Int64")
 
     # --- Filter ---
     # `min_team_games` keeps every player whose TEAM appeared in >= N games
@@ -862,7 +891,8 @@ def build_player_stats_json(csv_path, onoff_csv_path, bios_dict=None,
                          "stl_pct", "blk_pct", "ast_share",
                          "fg3m_pg", "fg3a_pg", "fg2m_pg", "fg2a_pg",
                          "fgm_pg", "fga_pg", "ftm_pg", "fta_pg",
-                         "rim_rate", "mid_rate", "three_rate"]
+                         "rim_rate", "mid_rate", "three_rate",
+                         "avg_2pa_dist", "avg_3pa_dist", "plus_minus_pg"]
     for col in shooting_pct_cols:
         if col in player_stats_df.columns:
             player_stats_df[col] = pd.to_numeric(player_stats_df[col], errors="coerce").round(3)
@@ -960,6 +990,23 @@ points_resp_nonconf_csv = os.path.join(PROJECT_ROOT, f"points_resp_nonconf_{SEAS
 # only (build_shot_diet.py); merged by (athlete_id, team_id).
 _shot_diet = lambda suffix: os.path.join(PROJECT_ROOT, f"shot_diet_{SEASON}{suffix}.csv")
 
+# Plus-minus per player-game from the Lineup Builder stints (live season only —
+# the stint file is current-season); summed per scope over that scope's games.
+from hoglib.plusminus import player_games as _pm_player_games, scope_totals as _pm_scope_totals
+_PM_PER_GAME = None
+_PM_SCOPE_GAMES = {}
+if IS_LIVE:
+    from hoglib import feeds as _feeds
+    from hoglib.scopes import game_id_sets as _game_id_sets
+    _PM_PER_GAME = _pm_player_games(
+        os.path.join(PROJECT_ROOT, f"lineup_builder_stints_{SEASON}.parquet"), _feeds.load_team_box(SEASON))
+    _sets = _game_id_sets(_feeds.load_schedule(SEASON))
+    _PM_SCOPE_GAMES = {"player-stats.json": _sets.reg, "player-stats-all.json": _sets.all,
+                       "player-stats-post.json": _sets.post, "player-stats-conf.json": _sets.conf,
+                       "player-stats-nonconf.json": _sets.nonconf}
+    if _PM_PER_GAME is not None:
+        print(f"  plus-minus: {len(_PM_PER_GAME):,} player-games from complete stints")
+
 PLAYER_STATS_SCOPE_SPECS = [
     # (stats_csv, onoff_csv, stint_csv, team_context_csv, assist_share_csv,
     #  min_gp, min_mpg, min_onoff_poss, min_team_games, points_resp_csv,
@@ -994,6 +1041,8 @@ for stats_csv_name, onoff_csv, stint_csv, team_ctx_name, assist_share_csv, min_g
         assist_share_csv_path=_exists(os.path.join(PROJECT_ROOT, assist_share_csv)),
         points_resp_csv_path=points_resp_path,
         shot_diet_csv_path=_exists(shot_diet_path),
+        plus_minus_df=(_pm_scope_totals(_PM_PER_GAME, _PM_SCOPE_GAMES[out_json])
+                       if _PM_PER_GAME is not None else None),
     )
     if records is not None:
         write_json({"players": records, "meta": build_metadata}, out_json)
@@ -1421,7 +1470,7 @@ write_line_log(SEASON_DATA_DIR, feeds.load_lines(SEASON))
 # engine (site/js/split-engine.js), plus the NCAA NET for its quadrant filter.
 from hoglib.splits import write_team_games, write_player_games
 _split_games = write_team_games(SEASON_DATA_DIR, SEASON, feeds.load_team_box(SEASON), feeds.load_schedule(SEASON))
-write_player_games(SEASON_DATA_DIR, _split_games, feeds.load_player_box(SEASON))
+write_player_games(SEASON_DATA_DIR, _split_games, feeds.load_player_box(SEASON), plus_minus=_PM_PER_GAME)
 # Net rating before/after every game (team page Résumé tab).
 from hoglib.rating_log import write_rating_log
 write_rating_log(SEASON_DATA_DIR, SEASON, _split_games, feeds.load_team_box(SEASON))

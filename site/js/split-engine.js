@@ -166,6 +166,7 @@ const SplitEngine = (() => {
         par3: r3(div(o[S.tpa], o[S.fga])), ftr: r3(div(o[S.fta], o[S.fga])),
         opp_efg: r3(div(v[S.fgm] + 0.5 * v[S.tpm], v[S.fga])), opp_fg3: r3(div(v[S.tpm], v[S.tpa])),
         opp_par3: r3(div(v[S.tpa], v[S.fga])), opp_ftr: r3(div(v[S.fta], v[S.fga])),
+        d2: null, d3: null, opp_d2: null, opp_d3: null,   // shot distances: season files only
         tovp: r1(100 * div(o[S.tov], a.poss)), opp_tovp: r1(100 * div(v[S.tov], a.oppPoss)),
         orbp: r1(100 * div(o[S.orb], o[S.orb] + v[S.drb])), drbp: r1(100 * div(o[S.drb], o[S.drb] + v[S.orb])),
         astp: r1(100 * div(o[S.ast], o[S.fgm])), ast_to: r2(div(o[S.ast], o[S.tov])),
@@ -200,9 +201,12 @@ const SplitEngine = (() => {
       for (const f of ["min", "fga", "fta", "tov", "fgm", "orb", "drb", "reb"]) t[f] += row[3 + P[f]];
       const key = `${id}:${tid}`;
       let a = acc.get(key);
-      if (!a) acc.set(key, a = { id, tid, gp: 0, s: new Array(k).fill(0) });
+      if (!a) acc.set(key, a = { id, tid, gp: 0, pmg: 0, s: new Array(k).fill(0) });
       a.gp++;
-      for (let i = 0; i < k; i++) a.s[i] += row[3 + i];
+      for (let i = 0; i < k; i++) a.s[i] += row[3 + i] ?? 0;
+      // +/- (live season): null where the game's stints are incomplete — those
+      // games count toward neither the total nor the per-game average.
+      if (P.pm != null && row[3 + P.pm] != null) a.pmg++;
     }
 
     const baseP = new Map(basePlayers.map((b) => [b.id, b]));
@@ -240,6 +244,8 @@ const SplitEngine = (() => {
         blkp: r1(rate(s[P.blk], c.fga - c.tpa)),
         _gs100: gs100,
         astdp: null, advsrc: "season", on_off: null, resp: null, rimr: null, midr: null, thr3r: null,
+        d2: null, d3: null,
+        pm: a.pmg ? s[P.pm] : null, pm_pg: a.pmg ? r1(s[P.pm] / a.pmg) : null,
       });
     }
     // BPM proxy: Game Score per 100 team possessions, centered on the minutes-weighted average.

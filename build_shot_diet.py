@@ -31,7 +31,17 @@ Scopes mirror the player-stats scope masks (game-id sets from the schedule):
     shot_diet_{SEASON}_post.csv     — postseason        (season_type 3 + conf tourneys)
     shot_diet_{SEASON}_conf.csv     — conference        (regular league games)
     shot_diet_{SEASON}_nonconf.csv  — non-conference    (regular games, not league)
-    each: athlete_id, team_id, fga, rim_rate, mid_rate, three_rate
+    each: athlete_id, team_id, fga, rim_rate, mid_rate, three_rate,
+          avg_2pa_dist, avg_3pa_dist
+
+Also the average distance (feet, from the center of the hoop) of the player's
+two- and three-point attempts — the same distance that sorts shots into the
+buckets above. ESPN places shots on a 1-ft grid, so these are good to ~0.5 ft
+on a season's worth of attempts. Blank below MIN_DIST_ATTEMPTS of that kind.
+
+Team tables, same scopes (shot_diet_team_{SEASON}{suffix}.csv, Team Stats):
+    team_id, avg_2pa_dist, avg_3pa_dist          the team's own attempts
+             opp_avg_2pa_dist, opp_avg_3pa_dist  attempts its opponents took against it
 
 Run:  python build_shot_diet.py            (current season)
       OVERRIDE_SEASON=2025 python build_shot_diet.py
@@ -51,6 +61,8 @@ SEASON = detect_season()
 # Below this many tracked FGA in a scope, the diet is too small a sample to trust,
 # so the rates are left blank (matches the rotation-player focus of the table).
 MIN_TRACKED_FGA = 20
+# Fewest two- (or three-) point attempts for an average distance of that kind.
+MIN_DIST_ATTEMPTS = 10
 
 
 def _game_scopes():
@@ -85,10 +97,10 @@ def _classified_shots():
         return None
 
     shots = pd.read_parquet(
-        shots_path, columns=["game_id", "team_id", "athlete_id_1",
+        shots_path, columns=["game_id", "team_id", "athlete_id_1", "home_team_id", "away_team_id",
                              "coordinate_x", "coordinate_y"])
     shots = shots.rename(columns={"athlete_id_1": "athlete_id"})
-    for col in ("game_id", "team_id", "athlete_id"):
+    for col in ("game_id", "team_id", "athlete_id", "home_team_id", "away_team_id"):
         shots[col] = pd.to_numeric(shots[col], errors="coerce").astype("Int64")
     shots = shots.dropna(subset=["game_id", "team_id", "athlete_id",
                                  "coordinate_x", "coordinate_y"]).copy()
@@ -112,12 +124,14 @@ def _classified_shots():
     shots["is_rim"]   = is_rim[~is_heave].astype(int)
     shots["is_mid"]   = is_mid[~is_heave].astype(int)
     shots["is_three"] = is_three[~is_heave].astype(int)
+    shots["dist"]     = distance[~is_heave]
     return shots
 
 
 def _scope_table(shots, games):
     """One scope's per-(team, player) shot-diet table for a game-id set."""
-    cols = ["athlete_id", "team_id", "fga", "rim_rate", "mid_rate", "three_rate"]
+    cols = ["athlete_id", "team_id", "fga", "rim_rate", "mid_rate", "three_rate",
+            "avg_2pa_dist", "avg_3pa_dist"]
     if not games:
         return pd.DataFrame(columns=cols)
 
@@ -133,9 +147,35 @@ def _scope_table(shots, games):
         grouped[rate] = np.where(
             enough, (100 * grouped[bucket] / grouped["fga"]).round(1), np.nan)
 
+    # Average attempt distance by kind (two = rim + mid).
+    s = s.assign(is_two=1 - s["is_three"])
+    for flag, out in (("is_two", "avg_2pa_dist"), ("is_three", "avg_3pa_dist")):
+        kind = s[s[flag] == 1].groupby(["team_id", "athlete_id"])["dist"].agg(["mean", "size"])
+        kind[out] = kind["mean"].where(kind["size"] >= MIN_DIST_ATTEMPTS).round(1)
+        grouped = grouped.merge(kind[[out]].reset_index(), on=["team_id", "athlete_id"], how="left")
+
     grouped["fga"] = grouped["fga"].astype(int)
     return (grouped[cols].sort_values("fga", ascending=False)
             .reset_index(drop=True))
+
+
+def _team_table(shots, games):
+    """One scope's per-team average 2PA / 3PA distance, taken and allowed."""
+    cols = ["team_id", "avg_2pa_dist", "avg_3pa_dist", "opp_avg_2pa_dist", "opp_avg_3pa_dist"]
+    if not games:
+        return pd.DataFrame(columns=cols)
+    s = shots[shots["game_id"].isin(games)].copy()
+    # The defending team: the other side of the game.
+    s["def_team_id"] = s["home_team_id"].where(s["team_id"] == s["away_team_id"], s["away_team_id"])
+    out = None
+    for side, prefix in (("team_id", ""), ("def_team_id", "opp_")):
+        avg = (s.assign(kind=np.where(s["is_three"] == 1, f"{prefix}avg_3pa_dist", f"{prefix}avg_2pa_dist"))
+                .pivot_table(index=side, columns="kind", values="dist", aggfunc="mean")
+                .round(1).reset_index().rename(columns={side: "team_id"}))
+        out = avg if out is None else out.merge(avg, on="team_id", how="outer")
+    out = out.dropna(subset=["team_id"])
+    out["team_id"] = out["team_id"].astype(int)
+    return out.reindex(columns=cols)
 
 
 def main():
@@ -151,6 +191,10 @@ def main():
         path = os.path.join(PROJECT_ROOT, f"shot_diet_{SEASON}{suffix}.csv")
         tbl.to_csv(path, index=False)
         print(f"  {os.path.basename(path)} — {len(tbl)} players")
+        team = _team_table(shots, games)
+        path = os.path.join(PROJECT_ROOT, f"shot_diet_team_{SEASON}{suffix}.csv")
+        team.to_csv(path, index=False)
+        print(f"  {os.path.basename(path)} — {len(team)} teams")
 
 
 if __name__ == "__main__":
