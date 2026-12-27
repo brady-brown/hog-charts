@@ -280,8 +280,9 @@
       .reverse();                                   // newest first
     if (!games.length) { status.textContent = gameIds ? "No games in this scope." : "No games yet."; return; }
     status.textContent = "";
-    const { shortDate, shootLine } = Games;
-    const cols = ["MIN", "PTS", "REB", "AST", "STL", "BLK", "TOV", "FG", "3P", "FT"];
+    const { shortDate, shootLine, signed } = Games;
+    const pm = team.hasPm;
+    const cols = ["MIN", "PTS", "REB", "AST", "STL", "BLK", "TOV", "FG", "3P", "FT", ...(pm ? ["+/-"] : [])];
     const oppCell = (g) => `${venueMark(g)} ${teamLink(g.oid, g.o, season)}`;
     table.innerHTML = `<tr><th>Date</th><th>Opp</th><th>Result</th>${cols.map((c) => `<th>${c}</th>`).join("")}${live ? "<th></th>" : ""}</tr>` +
       games.map(({ g, line: l }) => `
@@ -290,7 +291,7 @@
           <td><span class="${g.w ? "pc-win" : "pc-loss"}">${g.w ? "W" : "L"}</span> ${g.ts}–${g.os}</td>
           <td>${l.min ?? "—"}</td><td>${l.pts ?? "—"}</td><td>${l.reb ?? "—"}</td><td>${l.ast ?? "—"}</td>
           <td>${l.stl ?? "—"}</td><td>${l.blk ?? "—"}</td><td>${l.tov ?? "—"}</td>
-          <td>${shootLine(l.fgm, l.fga)}</td><td>${shootLine(l.tpm, l.tpa)}</td><td>${shootLine(l.ftm, l.fta)}</td>
+          <td>${shootLine(l.fgm, l.fga)}</td><td>${shootLine(l.tpm, l.tpa)}</td><td>${shootLine(l.ftm, l.fta)}</td>${pm ? `<td>${signed(l.pm)}</td>` : ""}
           ${live ? `<td>${chartLink(gameChartHref(playerId, g.g))}</td>` : ""}
         </tr>`).join("");
   }
