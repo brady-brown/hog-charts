@@ -642,3 +642,8 @@ a.chart-link:hover { color:var(--t1); background:var(--card2); }
 .site-footer a:hover { color:var(--ink); text-decoration:underline; }
 .caption a { color:var(--muted); text-decoration:none; }
 .caption a:hover { color:var(--ink); text-decoration:underline; }
+
+/* Click-to-sort headers on tables without their own sorting (common.js) */
+table:not(:has(th[data-col])) th:not(:empty) { cursor: pointer; user-select: none; }
+table th.sort-asc::after  { content: " ↑"; color: var(--t1); }
+table th.sort-desc::after { content: " ↓"; color: var(--t1); }

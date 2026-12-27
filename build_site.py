@@ -1460,7 +1460,8 @@ print("\n  Done. Serve site/ with: python -m http.server 8000 --directory site")
 from hoglib import feeds   # cached by build_ingest.py (step 0)
 write_game_logs(feeds.load_player_box(SEASON), SEASON_DATA_DIR,
                 neutral_ids=neutral_game_ids(feeds.load_schedule(SEASON)),
-                starts=start_times(feeds.load_schedule(SEASON)))
+                starts=start_times(feeds.load_schedule(SEASON)),
+                plus_minus=_PM_PER_GAME)
 write_upcoming(feeds.load_schedule(SEASON), SEASON_DATA_DIR)
 write_schedule(feeds.load_schedule(SEASON), SEASON_DATA_DIR)
 # Model vs. market log (cumulative; reads predictor.json + upcoming.json above).

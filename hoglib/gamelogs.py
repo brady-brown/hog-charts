@@ -52,8 +52,12 @@ def _team_color(series):
     return values.mode().iloc[0] if not values.empty else None
 
 
-def write_game_logs(player_box, season_dir, neutral_ids=frozenset(), starts=None):
+def write_game_logs(player_box, season_dir, neutral_ids=frozenset(), starts=None, plus_minus=None):
     """Rebuild season_dir/games/teams/ from one season's player box scores.
+
+    plus_minus: hoglib.plusminus.player_games() frame (live season). When given, the
+    files get a trailing "pm" column: the player's +/- for that game, null when the
+    game's stints don't add up to the final margin. Totals carry null there.
 
     neutral_ids: game_ids at a neutral site (hoglib.scopes.neutral_game_ids). Those
     games keep ESPN's home/away "ha" (the box score still needs a home side) and
@@ -64,6 +68,12 @@ def write_game_logs(player_box, season_dir, neutral_ids=frozenset(), starts=None
     box["date"] = box["game_date"].astype(str).str[:10]
     for col in STAT_COLUMNS:
         box[col] = pd.to_numeric(box[col], errors="coerce")
+
+    pm = None
+    if plus_minus is not None:
+        pm = {(int(g), int(a)): int(v) for g, a, v in
+              plus_minus[["game_id", "athlete_id", "pm"]].itertuples(index=False)}
+    cols = COLS + ["pm"] if pm is not None else COLS
 
     out_dir = os.path.join(season_dir, "games", "teams")
     if os.path.isdir(out_dir):
@@ -84,7 +94,8 @@ def write_game_logs(player_box, season_dir, neutral_ids=frozenset(), starts=None
                                                     None if pd.isna(jersey) else str(jersey)])
                 if p["played"]:
                     lines.append([athlete_id, int(bool(p["starter"]))]
-                                 + [_number(p[col]) for col in STAT_COLUMNS])
+                                 + [_number(p[col]) for col in STAT_COLUMNS]
+                                 + ([pm.get((int(game_id), athlete_id))] if pm is not None else []))
                 else:
                     dnp.append(athlete_id)
             played = game[game["played"]]
@@ -94,11 +105,12 @@ def write_game_logs(player_box, season_dir, neutral_ids=frozenset(), starts=None
                 "ts": first["team_score"], "os": first["opponent_team_score"], "w": int(bool(first["team_winner"])),
                 **({"n": 1} if int(game_id) in neutral_ids else {}),
                 "p": lines, "dnp": dnp,
-                "tot": [None] + [_number(played[col].sum()) for col in list(STAT_COLUMNS)[1:]],
+                "tot": [None] + [_number(played[col].sum()) for col in list(STAT_COLUMNS)[1:]]
+                       + ([None] if pm is not None else []),
             })
         with open(os.path.join(out_dir, f"{int(team_id)}.json"), "w") as team_file:
             team_file.write(json.dumps(
-                sanitize_for_json({"t": team_box["team_display_name"].iloc[0], "cols": COLS,
+                sanitize_for_json({"t": team_box["team_display_name"].iloc[0], "cols": cols,
                                    # [primary, alternate] hex, no "#" (the Game Chart jersey)
                                    "c": [_team_color(team_box[col]) if col in team_box else None
                                          for col in ("team_color", "team_alternate_color")],

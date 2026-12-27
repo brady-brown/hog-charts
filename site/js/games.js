@@ -66,8 +66,9 @@
     return {
       t: raw.t,
       colors: raw.c ?? [null, null],          // [primary, alternate] hex without "#"
+      hasPm: raw.cols.includes("pm"),         // live season: per-game +/- column
       games: raw.games.map((g) => ({
-        ...g, w: !!g.w,
+        ...g, w: !!g.w, hasPm: raw.cols.includes("pm"),
         players: [
           ...g.p.map((arr) => ({ ...who(arr[0]), st: !!arr[1], dnp: false, ...line(arr, 2) })),
           ...g.dnp.map((id) => ({ ...who(id), st: false, dnp: true })),
@@ -91,6 +92,7 @@
   const shortDate = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
   const opponentLabel = (g) => `${venueMark(g)} ${g.o ?? "—"}`;
   const v = (x) => x ?? "—";
+  const signed = (x) => (x == null ? "—" : x > 0 ? `+${x}` : `${x}`);
 
   // ── box score ─────────────────────────────────────────────────────────────
   // Names link to the player and team pages. A player's row opens his shot chart
@@ -104,17 +106,19 @@
   function teamTable(side, ctx) {
     const { season, live, gameId, highlightId } = ctx;
     const chartCol = live ? 1 : 0;
+    const pm = side.game.hasPm;
+    const pmCell = (s) => (pm ? `<td>${signed(s.pm)}</td>` : "");
     const rows = side.game.players.map((p) => p.dnp
-      ? `<tr><td class="gm-pin">${playerLink(p.id, p.n, season, shortPlayerName(p.n))}</td><td>${p.pos}</td><td class="gm-dnp" colspan="${BOX_COLS.length + chartCol}">DNP</td></tr>`
+      ? `<tr><td class="gm-pin">${playerLink(p.id, p.n, season, shortPlayerName(p.n))}</td><td>${p.pos}</td><td class="gm-dnp" colspan="${BOX_COLS.length + (pm ? 1 : 0) + chartCol}">DNP</td></tr>`
       : `<tr class="gm-row ${p.id === highlightId ? "gm-highlight" : ""}" data-pid="${p.id}" data-tid="${side.tid}">
            <td class="gm-pin">${playerLink(p.id, p.n, season, shortPlayerName(p.n))}</td><td>${p.pos}</td>
-           <td>${v(p.min)}</td>${statCells(p)}${live ? `<td>${chartLink(gameChartHref(p.id, gameId))}</td>` : ""}</tr>`).join("");
+           <td>${v(p.min)}</td>${statCells(p)}${pmCell(p)}${live ? `<td>${chartLink(gameChartHref(p.id, gameId))}</td>` : ""}</tr>`).join("");
     const teamChart = live ? ` ${chartLink(teamGameChartHref(side.tid, gameId), "Team shot chart")}` : "";
     return `<div class="gm-section"><div class="gm-hdr">${teamLink(side.tid, side.name, season)}${teamChart}</div>
       <div class="gm-wrap"><table class="gm-tbl">
-        <tr><th class="gm-pin">Player</th><th>Pos</th>${BOX_COLS.map((c) => `<th>${c}</th>`).join("")}${live ? "<th></th>" : ""}</tr>
+        <tr><th class="gm-pin">Player</th><th>Pos</th>${BOX_COLS.map((c) => `<th>${c}</th>`).join("")}${pm ? "<th>+/-</th>" : ""}${live ? "<th></th>" : ""}</tr>
         ${rows}
-        <tr class="gm-totals"><td class="gm-pin">Totals</td><td></td><td></td>${statCells(side.game.totals)}${live ? "<td></td>" : ""}</tr>
+        <tr class="gm-totals"><td class="gm-pin">Totals</td><td></td><td></td>${statCells(side.game.totals)}${pm ? "<td></td>" : ""}${live ? "<td></td>" : ""}</tr>
       </table></div></div>`;
   }
 
@@ -172,5 +176,5 @@
     wireRows(el, ctx);
   }
 
-  window.Games = { teamFile, renderBoxScore, shortDate, opponentLabel, shootLine };
+  window.Games = { teamFile, renderBoxScore, shortDate, opponentLabel, shootLine, signed };
 })();

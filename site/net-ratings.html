@@ -693,7 +693,7 @@ function buildHead() {
     `<th></th>`,
     `<th data-col="team" data-dir="asc">Team</th>`,
     `<th data-col="conf" data-dir="asc">Conf</th>`,
-    `<th>Record</th>`,
+    `<th data-col="record" data-dir="desc">Record</th>`,
   ];
   const statThs = cols.map(c =>
     `<th data-col="${c.key}" data-dir="${c.dir}" title="${c.tip||''}" class="${c.sep?'grp-sep':''}">${c.label}</th>`);
@@ -831,10 +831,18 @@ function activeStatFilters() {
   })).filter(s => s.key && !isNaN(s.val));
 }
 
+// Record "35–3" sorts on win%, then wins.
+function recordKey(rec) {
+  const m = /(\d+)\D+(\d+)/.exec(rec ?? "");
+  if (!m) return null;
+  const w = +m[1], l = +m[2];
+  return w + l ? w / (w + l) + w / 1e6 : null;
+}
 function sorted(rows) {
   if (sortCol === "_pick") return rows;   // custom mode: keep selection order
+  const val = r => sortCol === "record" ? recordKey(r.record) : r[sortCol];
   return [...rows].sort((a,b) => {
-    const av = a[sortCol], bv = b[sortCol];
+    const av = val(a), bv = val(b);
     if (av == null && bv == null) return 0;
     if (av == null) return 1;
     if (bv == null) return -1;
