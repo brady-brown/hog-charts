@@ -98,8 +98,14 @@ def _classified_shots():
 
     shots = pd.read_parquet(
         shots_path, columns=["game_id", "team_id", "athlete_id_1", "home_team_id", "away_team_id",
-                             "coordinate_x", "coordinate_y"])
+                             "coordinate_x", "coordinate_y", "type_text", "text"])
     shots = shots.rename(columns={"athlete_id_1": "athlete_id"})
+    # The shot file holds free throws too, placed at the basket (0 ft). Drop them
+    # exactly as build_site.py does before its shot charts — counted, they read
+    # as rim attempts and pull every two-point distance toward 0.
+    is_free_throw = (shots["type_text"].str.contains("Free", case=False, na=False)
+                     | shots["text"].str.contains("free throw", case=False, na=False))
+    shots = shots[~is_free_throw].drop(columns=["type_text", "text"])
     for col in ("game_id", "team_id", "athlete_id", "home_team_id", "away_team_id"):
         shots[col] = pd.to_numeric(shots[col], errors="coerce").astype("Int64")
     shots = shots.dropna(subset=["game_id", "team_id", "athlete_id",
