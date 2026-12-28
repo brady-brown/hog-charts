@@ -93,6 +93,13 @@ played_boxscores_df["minutes"] = pd.to_numeric(
 played_boxscores_df = played_boxscores_df[
     played_boxscores_df["minutes"] >= MIN_MINUTES_THRESHOLD
 ]
+# A box-score line with no athlete_id can't be credited to anyone (ESPN sends the
+# odd one). The groupby below keeps NaN keys (dropna=False, for blank positions),
+# so drop these here or they become a player row with no id.
+_no_id = played_boxscores_df["athlete_id"].isna()
+if _no_id.any():
+    print(f"  [warn] dropped {int(_no_id.sum())} box-score lines with no athlete_id")
+played_boxscores_df = played_boxscores_df[~_no_id]
 
 # Per-row scope flags.
 #   is_conf_tournament : season_type-2 game flagged as a conference tournament
