@@ -6,6 +6,8 @@
  *   PostCards.slate(canvas, s)     s = {day, label, sub, rows: [{time, tv, away, home, neutral,
  *                                       favAbbr, favProb, spread, line, edge}]}  away/home = {tid, abbr, rank}
  *   PostCards.top25(canvas, t)     t = {day, label, sub, rows: [{rank, move, tid, name, conf, record, net}]}
+ *   PostCards.leaders(canvas, d)   d = {day, season, label, title, sections: [{head, rows: [{rank, tid, name,
+ *                                       conf, record, value}]}]}   value = display text (make_leaders.py)
  *
  * Every card: label + date across the top, MBB Stats logo + name bottom right.
  * Needs common.js (logoUrl), court.js, game-graphic.js.
@@ -225,5 +227,47 @@
     await footer(ctx);
   }
 
-  window.PostCards = { upset, slate, top25, W, H };
+  // ── stat leaders: a stat's highest and lowest teams (make_leaders.py) ─────
+  async function leaders(canvas, d) {
+    const ctx = await frame(canvas, d.label, d.day);
+    if (!d.day && d.season) {
+      ctx.fillStyle = C.muted; ctx.font = "700 28px Inter"; ctx.textAlign = "right";
+      ctx.fillText(d.season, W - PAD, PAD + 30); ctx.textAlign = "left";
+    }
+    ctx.fillStyle = C.ink; fitFont(ctx, d.title, 900, 64, W - 2 * PAD);
+    ctx.fillText(d.title, PAD, PAD + 112);
+    const logos = await loadLogos([...new Set(d.sections.flatMap((s) => s.rows.map((r) => r.tid)))]);
+    const nRows = d.sections.reduce((n, s) => n + s.rows.length, 0);
+    const headH = 58, gap = 26, top = PAD + 150, bottom = H - PAD - 64;
+    const fixed = d.sections.length * headH + (d.sections.length - 1) * gap;
+    const rowH = Math.min(110, (bottom - top - fixed) / Math.max(nRows, 1));
+    let y = top + Math.max(0, (bottom - top - fixed - rowH * nRows) * 0.35);    // short lists sit mid-card
+    for (const sec of d.sections) {
+      ctx.fillStyle = C.accent; ctx.font = "800 26px Inter";
+      if (ctx.letterSpacing !== undefined) ctx.letterSpacing = "2px";
+      ctx.fillText(sec.head.toUpperCase(), PAD + 4, y + 34);
+      if (ctx.letterSpacing !== undefined) ctx.letterSpacing = "0px";
+      y += headH;
+      roundRect(ctx, PAD, y, W - 2 * PAD, rowH * sec.rows.length, 22); ctx.fillStyle = C.card; ctx.fill();
+      sec.rows.forEach((r, i) => {
+        const ry = y + i * rowH, mid = ry + rowH / 2;
+        if (i) { ctx.fillStyle = C.card2; ctx.fillRect(PAD + 20, ry, W - 2 * PAD - 40, 2); }
+        ctx.fillStyle = C.dim; ctx.font = "900 28px Inter"; ctx.textAlign = "right";
+        ctx.fillText(String(r.rank), PAD + 78, mid + 10); ctx.textAlign = "left";
+        const logo = logos.get(r.tid), L = rowH - 24;
+        if (logo) drawContain(ctx, logo, PAD + 100, mid - L / 2, L);
+        const nameX = PAD + 100 + L + 18;
+        ctx.fillStyle = C.ink; fitFont(ctx, r.name, 800, 32, 460);
+        ctx.fillText(r.name, nameX, mid + 2);
+        ctx.fillStyle = C.dim; ctx.font = "700 21px Inter";
+        ctx.fillText([r.conf, r.record].filter(Boolean).join("  ·  "), nameX, mid + 32);
+        ctx.fillStyle = C.ink; ctx.font = "900 40px Inter"; ctx.textAlign = "right";
+        ctx.fillText(r.value, W - PAD - 30, mid + 14); ctx.textAlign = "left";
+      });
+      y += rowH * sec.rows.length + gap;
+    }
+    await footer(ctx);
+  }
+
+  window.PostCards = { upset, slate, top25, leaders, W, H };
 })();
