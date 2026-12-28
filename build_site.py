@@ -913,7 +913,7 @@ def build_player_stats_json(csv_path, onoff_csv_path, bios_dict=None,
     if bios_dict:
         for player_record in json_records:
             player_athlete_id_str = (str(int(player_record["id"]))
-                                     if player_record.get("id") is not None else "")
+                                     if not pd.isna(player_record.get("id")) else "")
             bio = bios_dict.get(player_athlete_id_str, {})
             player_record["ht"]  = bio.get("ht")
             player_record["wt"]  = bio.get("wt")
