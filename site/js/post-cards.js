@@ -7,7 +7,8 @@
  *                                       favAbbr, favProb, spread, line, edge}]}  away/home = {tid, abbr, rank}
  *   PostCards.top25(canvas, t)     t = {day, label, sub, rows: [{rank, move, tid, name, conf, record, net}]}
  *   PostCards.leaders(canvas, d)   d = {day, season, label, title, sections: [{head, rows: [{rank, tid, name,
- *                                       conf, record, value}]}]}   value = display text (make_leaders.py)
+ *                                       conf, record | sub, value}]}]}   value = display text (make_leaders.py);
+ *                                       sub replaces the "conf · record" line (players: team · pos · class)
  *
  * Every card: label + date across the top, MBB Stats logo + name bottom right.
  * Needs common.js (logoUrl), court.js, game-graphic.js.
@@ -272,7 +273,7 @@
         ctx.fillStyle = C.ink; fitFont(ctx, r.name, 900, big ? 44 : 40, 500);
         ctx.fillText(r.name, nameX, mid + (big ? 2 : 0));
         ctx.fillStyle = C.muted; ctx.font = `700 ${big ? 29 : 26}px Inter`;
-        ctx.fillText([r.conf, r.record].filter(Boolean).join("  ·  "), nameX, mid + (big ? 38 : 32));
+        ctx.fillText(r.sub ?? [r.conf, r.record].filter(Boolean).join("  ·  "), nameX, mid + (big ? 38 : 32));
         ctx.fillStyle = C.ink; ctx.font = `900 ${big ? 58 : 52}px Inter`; ctx.textAlign = "right";
         ctx.fillText(r.value, W - PAD - 28, mid + 19); ctx.textAlign = "left";
       });
