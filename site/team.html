@@ -158,7 +158,7 @@
 // (?id=&season=&tab=) so any view can be shared. Lineups and Scout reuse their
 // existing pages, shown with ?embed=1 inside the tabs.
 const params = new URLSearchParams(location.search);
-let SEASONS = [], CUR_SEASON = null, SEASON = null, TEAM_ID = null, TAB = params.get("tab") || "overview";
+let SEASONS = [], LINEUP_SEASONS = [], CUR_SEASON = null, SEASON = null, TEAM_ID = null, TAB = params.get("tab") || "overview";
 let TEAM = null;            // this team's team-stats row
 const loaded = {};          // which tabs have been filled for the current team/season
 
@@ -220,6 +220,9 @@ async function loadTeam() {
   const live = SEASON === CUR_SEASON;
   document.querySelector('#tp-tabs [data-tab="scout"]').hidden = !live;
   if (!live && TAB === "scout") TAB = "overview";
+  const hasLineups = LINEUP_SEASONS.includes(SEASON);     // past seasons without substitution data
+  document.querySelector('#tp-tabs [data-tab="lineups"]').hidden = !hasLineups;
+  if (!hasLineups && TAB === "lineups") TAB = "overview";
   Object.keys(loaded).forEach(k => delete loaded[k]);
   showTab(TAB);
 }
@@ -429,6 +432,7 @@ function loadScout() {
 // ── init ──────────────────────────────────────────────────────────────────
 async function init() {
   SEASONS = await loadJSON("data/seasons.json") ?? [];
+  LINEUP_SEASONS = await loadJSON("data/lineup-seasons.json").catch(() => null) ?? [];
   CUR_SEASON = SEASONS[0];
   const wanted = Number(params.get("season"));
   SEASON = SEASONS.includes(wanted) ? wanted : CUR_SEASON;

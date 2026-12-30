@@ -23,6 +23,7 @@ Outputs (written into site/data/{SEASON}/):
     shots-meta.json         Zone stats, territory maps, player zones (shots page).
     site/data/shots/{slug}.json  Raw shot coordinates per team for interactive charts.
     site/data/seasons.json  List of all built season years (for the season dropdown).
+    site/data/lineup-seasons.json  Seasons with substitution data (Lineup Stats dropdown).
 
 Usage:
     python build_site.py
@@ -986,6 +987,14 @@ points_resp_csv         = os.path.join(PROJECT_ROOT, f"points_resp_{SEASON}.csv"
 points_resp_conf_csv    = os.path.join(PROJECT_ROOT, f"points_resp_conf_{SEASON}.csv")
 points_resp_nonconf_csv = os.path.join(PROJECT_ROOT, f"points_resp_nonconf_{SEASON}.csv")
 
+# All of the tables above replay substitutions. A season whose play-by-play lacks
+# them gets no on/off or points responsible, and the season estimate for the rates.
+from hoglib.subs import has_substitutions, update_lineup_seasons
+HAS_SUBS = has_substitutions(SEASON)
+if not HAS_SUBS:
+    onoff_overall_csv = onoff_conf_csv = onoff_all_csv = None
+    points_resp_csv = points_resp_conf_csv = points_resp_nonconf_csv = None
+
 # Shot-diet tables (rim/mid/three share of FGA) — one per scope, current season
 # only (build_shot_diet.py); merged by (athlete_id, team_id).
 _shot_diet = lambda suffix: os.path.join(PROJECT_ROOT, f"shot_diet_{SEASON}{suffix}.csv")
@@ -1068,6 +1077,8 @@ from hoglib.lineup_files import write_lineup_files
 most_games_played = leader_games(net_ratings_df["games"])
 team_slug_map = write_lineup_files(SEASON_DATA_DIR, SEASON, PROJECT_ROOT,
                                    most_games_played, build_metadata)
+# Lineup Stats and the team page's Lineups tab only offer the seasons listed here.
+print(f"  lineup seasons: {update_lineup_seasons(ROOT_DATA_DIR, SEASON, HAS_SUBS)}")
 
 
 # ===========================================================================
