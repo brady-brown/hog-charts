@@ -396,13 +396,14 @@ async function loadBuilder(team) {
 }
 
 async function init() {
-  const seasons = await loadJSON("data/seasons.json").catch(() => null);
+  // Only seasons whose play-by-play has substitutions (hoglib/subs.py).
+  const seasons = await loadJSON("data/lineup-seasons.json").catch(() => null);
   const sSel = $("season-sel");
   if (seasons?.length) {
     sSel.innerHTML = seasons.map(s => `<option value="${s}">${seasonLabel(s)}</option>`).join("");
     const wanted = Number(new URLSearchParams(location.search).get("season"));
     SEASON = seasons.includes(wanted) ? wanted : seasons[0];
-    CUR_SEASON = seasons[0];
+    CUR_SEASON = (await loadJSON("data/seasons.json").catch(() => null))?.[0] ?? seasons[0];
   } else {
     SEASON = CUR_SEASON = new Date().getFullYear();
   }

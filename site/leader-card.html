@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Leader Card | MBB Stats</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<!-- Stat leaders graphic, drawn for make_leaders.py: the script picks the teams and
+     calls window.drawLeaders(spec) (spec layout: PostCards.leaders in js/post-cards.js),
+     which returns the PNG as a data URL. Not linked from the site. -->
+<canvas id="card"></canvas>
+<script src="js/common.js"></script>
+<script src="js/court.js"></script>
+<script src="js/games.js"></script>
+<script src="js/game-graphic.js"></script>
+<script src="js/post-cards.js"></script>
+<script>
+window.drawLeaders = async (spec) => {
+  const canvas = document.getElementById("card");
+  await PostCards.leaders(canvas, spec);
+  return canvas.toDataURL("image/png");
+};
+window.LEADER_READY = true;
+</script>
+</body>
+</html>
