@@ -65,7 +65,7 @@ BACKTEST_CALIBRATION_YEARS = list(range(2021, BACKTEST_YEAR))
 # scores in build_player_stats.py. None = actual scores.
 PREDICTION_THREE_PT_REGRESSION = (600, 1500)
 
-# Last season's rating, before it's blended in (k/(n+k), k=7), is replaced by a
+# Last season's rating, before it's blended in (k/(n+k), PREDICTION_PRIOR_GAMES), is replaced by a
 # roster projection fit on the other seasons (TempoPredictor._prior_adjustment):
 # last season's Off/Def plus returning minutes, incoming transfers' and departures'
 # last-season minutes x BPM (hoglib/bpm.py; incoming minutes capped at one
@@ -79,6 +79,10 @@ PREDICTION_THREE_PT_REGRESSION = (600, 1500)
 # Predictions only, like the 3P% setting. None = last season's rating as-is.
 PREDICTION_RETURNING_PRIOR = {"mode": "projection", "transfers": True, "transfer_cap": 1.0,
                               "history": True, "elite": True, "freshmen": True}
+# k in the preseason rating's weight k/(n+k): it counts for half after 10 games. Retested
+# once the roster projection used BPM: 10 beat 7 in all six seasons of the 2021-26 line
+# study (miss 8.975 -> 8.961, Nov 9.63 -> 9.57); 12 tied, 15+ was worse. Predictions only.
+PREDICTION_PRIOR_GAMES = 10
 # Team pace is opponent-adjusted (predictor.opponent_adjusted_pace), and the projected
 # total combines the two teams KenPom-style, pace1 x pace2 / league average, so two
 # fast (or two slow) teams project more extreme than their average. The spread still
@@ -249,6 +253,7 @@ def main():
     trained_predictor = TempoPredictor()
     trained_predictor.THREE_PT_REGRESSION = PREDICTION_THREE_PT_REGRESSION
     trained_predictor.RETURNING_PRIOR = PREDICTION_RETURNING_PRIOR
+    trained_predictor.PRIOR_GAMES = PREDICTION_PRIOR_GAMES
     trained_predictor.ADJ_PACE = PREDICTION_ADJ_PACE
     trained_predictor.HOME_FLAT = PREDICTION_HOME_FLAT
 
@@ -263,6 +268,7 @@ def main():
         backtest_predictor = TempoPredictor()
         backtest_predictor.THREE_PT_REGRESSION = PREDICTION_THREE_PT_REGRESSION
         backtest_predictor.RETURNING_PRIOR = PREDICTION_RETURNING_PRIOR
+        backtest_predictor.PRIOR_GAMES = PREDICTION_PRIOR_GAMES
         backtest_predictor.ADJ_PACE = PREDICTION_ADJ_PACE
         backtest_predictor.HOME_FLAT = PREDICTION_HOME_FLAT
         backtest_predictor.train(calibration_year=BACKTEST_CALIBRATION_YEARS)

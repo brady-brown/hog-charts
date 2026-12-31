@@ -36,6 +36,7 @@ from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LinearRegression
 
 import line_report
+from hoglib.lines import fix_open_spread
 from predictor import TempoPredictor
 from raw_hogcharts import ingest
 
@@ -196,6 +197,7 @@ def build(refresh=False, three_point=None, prior_games=None, returning=None, fas
             "home_pts": ((day["total"] + day["margin"]) / 2).values,
             "away_pts": ((day["total"] - day["margin"]) / 2).values,
         }).merge(book.rename(columns={"game_id": "g"}), on="g", how="inner")
+        df["open_spread"] = [fix_open_spread(o, c) for o, c in zip(df["open_spread"], df["close_spread"])]
         conf = season_conferences(season)
         high = df["away"].map(lambda t: conf.get(t) in line_report.HIGH_MAJOR).astype(int) \
              + df["home"].map(lambda t: conf.get(t) in line_report.HIGH_MAJOR).astype(int)

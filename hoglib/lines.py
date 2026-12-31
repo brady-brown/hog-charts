@@ -79,6 +79,32 @@ def predict(model, away, home, neutral, league_def):
     return away_margin, 1 - away_prob, total, corrected
 
 
+def fix_open_spread(open_spread, close_spread):
+    """The opening spread from the final home team's side.
+
+    ESPN sometimes swaps which team is listed as home after the line opens, mostly at
+    neutral sites, and the opener keeps the old side (Alabama-Kansas State 2026-11-26:
+    open -12.5, close +13.5). Backwards = opposite signs, 5+ points apart, and within
+    3 points of the close once flipped.
+    Smaller lines (a pick'em drifting from -2 to +2) can't be told from a real move
+    and are left alone.
+    """
+    if open_spread is None or close_spread is None or not open_spread * close_spread < 0:
+        return open_spread
+    backwards = abs(open_spread - close_spread) >= 5 and abs(open_spread + close_spread) <= 3
+    return -open_spread if backwards else open_spread
+
+
+def swap_sides(row):
+    """Turn a logged game around, in place: home <-> away, and our pre-game numbers with it."""
+    row["away"], row["home"] = row["home"], row["away"]
+    for col in ("model_spread", "capture_spread"):
+        if row.get(col) is not None:
+            row[col] = -row[col]
+    if row.get("model_prob") is not None:
+        row["model_prob"] = _num(1 - row["model_prob"], 4)
+
+
 def _load(path, default):
     if not os.path.exists(path):
         return default
@@ -134,8 +160,16 @@ def write_line_log(season_dir, lines_frame, now=None):
     index = _load(os.path.join(games_dir, "index.json"), {"games": []})
     for g, _d, away_id, away_pts, home_id, home_pts, *_ in index["games"]:
         row = log.get(g)
-        if row is not None and row["away"] == away_id and row["home"] == home_id:
+        if row is None:
+            continue
+        if row["away"] == home_id and row["home"] == away_id:
+            swap_sides(row)              # ESPN swapped home and away after we logged it
+        if row["away"] == away_id and row["home"] == home_id:
             row["away_pts"], row["home_pts"] = away_pts, home_pts
+
+    # Every row, not just new ones, so games logged before this check are corrected too.
+    for row in log.values():
+        row["open_spread"] = fix_open_spread(row["open_spread"], row["close_spread"])
 
     rows = sorted(log.values(), key=lambda r: (r["d"] or "", r["g"]))
     os.makedirs(games_dir, exist_ok=True)
