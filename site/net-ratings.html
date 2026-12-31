@@ -51,6 +51,7 @@
     tbody tr:hover { background: var(--card2); }
     tbody td { padding: 7px 10px; vertical-align: middle; }
     td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    td.num .nat-rank { display: inline-block; width: 2.1em; text-align: left; }   /* keeps the decimals lined up */
     td.rk  { color: var(--muted); text-align: right; min-width: 36px; }
     td.logo-cell img { width: 26px; height: 26px; object-fit: contain; display: block; }
     td.team-name { font-weight: 700; }
@@ -892,6 +893,9 @@ function setDisplay(mode) {
   render();
 }
 
+// Columns that show the national rank beside the value.
+const RANK_KEY = { off_eff: "off_rank", def_eff: "def_rank" };
+
 function cellHTML(r, c) {
   if (displayMode === "pct" && !c.rec) {
     const pr = pctRank(c.key, r[c.key], c.dir === "desc");
@@ -899,7 +903,7 @@ function cellHTML(r, c) {
     const { bg, fg } = pctColor(pr);
     return `<td class="num ${c.sep?'grp-sep':''}" style="background:${bg};color:${fg};font-weight:700">${Math.round(pr)}</td>`;
   }
-  return `<td class="num ${cellClass(r,c)} ${c.sep?'grp-sep':''}">${fmtCol(r,c)}</td>`;
+  return `<td class="num ${cellClass(r,c)} ${c.sep?'grp-sep':''}">${fmtCol(r,c)}${RANK_KEY[c.key] ? natRank(r[RANK_KEY[c.key]]) : ""}</td>`;
 }
 
 let _rows = [];
@@ -994,8 +998,8 @@ function openModal(r) {
   const sgn = v => v==null ? "—" : (v>=0?"+":"−")+Math.abs(v).toFixed(1);
   document.getElementById("pc-bio").innerHTML = [
     { val: sgn(r.net_eff), lbl:"Net" },
-    { val: numStr(r.off_eff), lbl:"Off" },
-    { val: numStr(r.def_eff), lbl:"Def" },
+    { val: numStr(r.off_eff) + natRank(r.off_rank), lbl:"Off" },
+    { val: numStr(r.def_eff) + natRank(r.def_rank), lbl:"Def" },
     { val: numStr(r.pace),    lbl:"Pace" },
   ].map(b=>`<div class="pc-bio-item"><div class="pc-bio-val">${b.val}</div><div class="pc-bio-lbl">${b.lbl}</div></div>`).join("");
 

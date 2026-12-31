@@ -1,6 +1,8 @@
 // Shared utilities for MBB Stats
 
 const logoUrl   = (id) => `https://a.espncdn.com/i/teamlogos/ncaa/500/${id}.png`;
+// Small gray national rank beside a rating (Off/Def on the team page + Team Stats).
+const natRank   = (rank) => rank == null ? "" : `<small class="nat-rank">${rank}</small>`;
 // A game's tip time in the viewer's own time zone, labelled with it ("7:00 PM CST"),
 // so nobody has to guess whose clock the site means.
 const gameTime = (iso) => new Date(iso).toLocaleTimeString("en-US",
