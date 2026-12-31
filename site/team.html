@@ -212,7 +212,7 @@ async function loadTeam() {
   document.getElementById("tp-name").textContent = TEAM.team;
   document.getElementById("tp-sub").textContent = [TEAM.conf, TEAM.record, TEAM.rank ? `#${TEAM.rank}` : ""].filter(Boolean).join(" · ");
   document.getElementById("tp-strip").innerHTML = [
-    [sgn(TEAM.net_eff), "Net"], [num(TEAM.off_eff), "Off"], [num(TEAM.def_eff), "Def"],
+    [sgn(TEAM.net_eff), "Net"], [num(TEAM.off_eff) + natRank(TEAM.off_rank), "Off"], [num(TEAM.def_eff) + natRank(TEAM.def_rank), "Def"],
     [num(TEAM.pace), "Pace"], [sgn(TEAM.sos), "SOS"],
   ].map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join("");
 

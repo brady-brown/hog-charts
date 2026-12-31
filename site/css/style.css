@@ -647,3 +647,6 @@ a.chart-link:hover { color:var(--t1); background:var(--card2); }
 table:not(:has(th[data-col])) th:not(:empty) { cursor: pointer; user-select: none; }
 table th.sort-asc::after  { content: " ↑"; color: var(--t1); }
 table th.sort-desc::after { content: " ↓"; color: var(--t1); }
+
+/* National rank beside a rating: natRank() in common.js */
+.nat-rank { margin-left: .4em; font-size: .72em; font-weight: 600; color: var(--dim); font-variant-numeric: tabular-nums; }
