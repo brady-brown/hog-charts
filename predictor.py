@@ -35,6 +35,7 @@ from sklearn.isotonic import IsotonicRegression
 from sklearn.metrics import log_loss, roc_auc_score
 
 from hoglib import feeds
+from hoglib.bpm import season_bpm
 
 warnings.filterwarnings("ignore")
 
@@ -454,66 +455,66 @@ def freshman_recruit_features(season, detail=False):
     return out
 
 
-ROSTER_FEATURES = ('tin', 'o_in', 'd_in', 'o_ret', 'd_ret', 'o_left', 'd_left')
+ROSTER_FEATURES = ('tin', 'b_in', 'b_ret', 'b_left')
+_PLAYER_BPM = {}
+
+
+def _player_bpm(season):
+    """athlete_id → BPM for a season (hoglib/bpm.py). Memoized."""
+    if season not in _PLAYER_BPM:
+        games = feeds.load_team_box_numpy(season)
+        ratings = calculate_adjusted_efficiency(games, calculate_efficiency(games))
+        rows = season_bpm(feeds.load_player_box(season), games, ratings.set_index('team_id')['net_eff'].to_dict())
+        rows['x'] = rows['bpm'] * rows['minutes']         # two teams in one season: weight by minutes
+        sums = rows.groupby('athlete_id')[['x', 'minutes']].sum()
+        _PLAYER_BPM[season] = sums['x'] / sums['minutes']
+    return _PLAYER_BPM[season]
 
 
 def roster_production_features(season, cap=None):
     """team_id → last-season production of this season's roster, incl. transfers in.
 
     All as shares of the team's own last-season minutes (T):
-      tin            minutes incoming D-I transfers played last season (elsewhere) / T
-      o_in,  d_in    Σ those minutes × the player's last-season O/D RAPM (box prior) / T
-      o_ret, d_ret   same for players back from this team
-      o_left,d_left  same for last season's players who are gone
-    RAPM: mbb_rapm_{yyyy}{yy}.csv for last season (plain RAPM where the box-prior
-    columns don't exist, i.e. 2020). Players without a RAPM row count as 0.
-    cap: incoming minutes are kept, best player first (O+D RAPM), only until
+      tin     minutes incoming D-I transfers played last season (elsewhere) / T
+      b_in    Σ those minutes × the player's last-season BPM / T
+      b_ret   same for players back from this team
+      b_left  same for last season's players who are gone
+    Players without a BPM (under 100 minutes) count as 0.
+    cap: incoming minutes are kept, best player first (BPM), only until
     returners + transfers fill `cap` × T — a team can only play so many minutes.
     """
-    import os
-    root = os.path.dirname(os.path.abspath(__file__))
-
     last = season - 1
-    path = os.path.join(root, f"mbb_rapm_{last - 1}{str(last)[2:]}.csv")
-    if not os.path.exists(path):
-        return pd.DataFrame(columns=['team_id', *ROSTER_FEATURES])
-    rapm = pd.read_csv(path)
-    o_col, d_col = ('o_rapm_bp', 'd_rapm_bp') if 'o_rapm_bp' in rapm else ('o_rapm', 'd_rapm')
-    rapm = rapm.groupby('athlete_id').agg(o=(o_col, 'mean'), d=(d_col, 'mean')).reset_index()
-
     now, before = _player_minutes(season), _player_minutes(last)
-    before = before.merge(rapm, on='athlete_id', how='left').fillna({'o': 0.0, 'd': 0.0})
-    before['mo'], before['md'] = before['min'] * before['o'], before['min'] * before['d']
+    before['mb'] = before['min'] * before['athlete_id'].map(_player_bpm(last)).fillna(0.0)
     team_minutes = before.groupby('team_id')['min'].sum()
     roster = now.loc[now['min'] > 0, ['team_id', 'athlete_id']]
     on_roster = set(zip(roster['team_id'], roster['athlete_id']))
 
     # A player's last season, summed over every team he played for.
-    career = before.groupby('athlete_id')[['min', 'mo', 'md']].sum()
+    career = before.groupby('athlete_id')[['min', 'mb']].sum()
     last_teams = before.groupby('athlete_id')['team_id'].agg(set)
-    roster = roster.join(career, on='athlete_id').fillna({'min': 0.0, 'mo': 0.0, 'md': 0.0})
+    roster = roster.join(career, on='athlete_id').fillna({'min': 0.0, 'mb': 0.0})
     came_back = [t in last_teams.get(a, ()) for t, a in zip(roster['team_id'], roster['athlete_id'])]
     incoming = roster[(roster['min'] > 0) & ~np.array(came_back)]
     returning = before[[(t, a) in on_roster for t, a in zip(before['team_id'], before['athlete_id'])]]
     if cap is not None:
         room = (cap * team_minutes - returning.groupby('team_id')['min'].sum()
                 .reindex(team_minutes.index, fill_value=0)).clip(lower=0)
-        incoming = incoming.assign(value=(incoming['mo'] + incoming['md']) / incoming['min'].clip(lower=1))
+        incoming = incoming.assign(value=incoming['mb'] / incoming['min'].clip(lower=1))
         incoming = incoming.sort_values('value', ascending=False)
         used = incoming.groupby('team_id')['min'].cumsum() - incoming['min']
         keep = (incoming['team_id'].map(room).fillna(0) - used).clip(lower=0)
         frac = (keep / incoming['min']).clip(upper=1)
-        incoming = incoming.assign(min=incoming['min'] * frac, mo=incoming['mo'] * frac, md=incoming['md'] * frac)
+        incoming = incoming.assign(min=incoming['min'] * frac, mb=incoming['mb'] * frac)
     departed = before[[(t, a) not in on_roster for t, a in zip(before['team_id'], before['athlete_id'])]]
 
     out = pd.DataFrame(index=team_minutes[team_minutes > 0].index)
     total = out.index.map(team_minutes)
     for prefix, frame in (('in', incoming), ('ret', returning), ('left', departed)):
-        sums = frame.groupby('team_id')[['min', 'mo', 'md']].sum().reindex(out.index, fill_value=0)
+        sums = frame.groupby('team_id')[['min', 'mb']].sum().reindex(out.index, fill_value=0)
         if prefix == 'in':
             out['tin'] = sums['min'].values / total
-        out[f'o_{prefix}'] = sums['mo'].values / total
-        out[f'd_{prefix}'] = sums['md'].values / total
+        out[f'b_{prefix}'] = sums['mb'].values / total
     return out.reset_index().rename(columns={'index': 'team_id'})
 
 
@@ -868,9 +869,7 @@ class TempoPredictor(IsotonicPredictor):
         dev, dret = frame[col + '_dev'].values, frame['dret'].values
         terms = [dev, dev * dret, dret]
         if self.RETURNING_PRIOR.get('transfers'):
-            side = col[0]                                # 'o' / 'd'
-            terms += [frame['tin_c'].values, frame[f'{side}_in_c'].values,
-                      frame[f'{side}_ret_c'].values, frame[f'{side}_left_c'].values]
+            terms += [frame[c + '_c'].values for c in ROSTER_FEATURES]
         if self.RETURNING_PRIOR.get('history'):
             terms += [frame[col + '_dev2'].values]
         if self.RETURNING_PRIOR.get('freshmen'):
