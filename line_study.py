@@ -144,7 +144,7 @@ def build(refresh=False, three_point=None, prior_games=None, returning=None, fas
     tag += ("_neu" if neutral_fix else "") + ("_hadv" if home_adv_fix else "") + predictor._recency_tag() + predictor._blowout_tag() + predictor._ft_tag() + predictor._pace_tag()
     tag += ("_hflat" if home_flat else "") + (f"_hs{home_shrink:g}" if home_shrink is not None else "")
     if returning and returning.get("mode") == "projection":
-        tag += "_proj" + ("shift" if returning.get("shift_only") else "") + ("tr" if returning.get("transfers") else "")
+        tag += "_proj" + ("shift" if returning.get("shift_only") else "") + ("trbpm" if returning.get("transfers") else "")
         tag += ("cap" if returning.get("transfer_cap") else "") + ("hist" if returning.get("history") else "") \
              + ("elite" if returning.get("elite") else "") + ("fr" if returning.get("freshmen") else "")
     elif returning:

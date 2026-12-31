@@ -68,7 +68,7 @@ PREDICTION_THREE_PT_REGRESSION = (600, 1500)
 # Last season's rating, before it's blended in (k/(n+k), k=7), is replaced by a
 # roster projection fit on the other seasons (TempoPredictor._prior_adjustment):
 # last season's Off/Def plus returning minutes, incoming transfers' and departures'
-# last-season minutes x O/D RAPM (mbb_rapm_*.csv; incoming minutes capped at one
+# last-season minutes x BPM (hoglib/bpm.py; incoming minutes capped at one
 # roster, best first), the rating two seasons back, and an above-average-program
 # term. 2021-26 line study: miss 9.06 -> 9.00 (Nov 9.87 -> 9.69), 51.7% vs close,
 # 58.8% vs openers at 5+ (from 55.8%); last season's top-25 teams that returned
