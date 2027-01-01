@@ -525,6 +525,8 @@ PLAYER_STATS_COLUMN_RENAME_MAP = {
     "rim_rate":              "rimr",
     "mid_rate":              "midr",
     "three_rate":            "thr3r",
+    "rim_fg_pct":            "rimfg",
+    "mid_fg_pct":            "midfg",
     "avg_2pa_dist":          "d2",
     "avg_3pa_dist":          "d3",
     "plus_minus":            "pm",
@@ -844,7 +846,8 @@ def build_player_stats_json(csv_path, onoff_csv_path, bios_dict=None,
     # types. Keyed by (athlete_id, team_id) to survive mid-season transfers. Also the
     # average distance (ft) of the player's two- and three-point attempts, which needs
     # shot coordinates: current season only, blank for past seasons.
-    _diet_cols = ["rim_rate", "mid_rate", "three_rate", "avg_2pa_dist", "avg_3pa_dist"]
+    _diet_cols = ["rim_rate", "mid_rate", "three_rate", "rim_fg_pct", "mid_fg_pct",
+                  "avg_2pa_dist", "avg_3pa_dist"]
     for _diet_col in _diet_cols:
         player_stats_df[_diet_col] = None
     if shot_diet_csv_path and os.path.exists(shot_diet_csv_path):
@@ -885,7 +888,8 @@ def build_player_stats_json(csv_path, onoff_csv_path, bios_dict=None,
     ].copy()
 
     # --- Round ---
-    shooting_pct_cols = ["ts_pct", "3par", "ftr", "efg_pct", "fg_pct", "3pt_pct", "ft_pct", "resp_pct"]
+    shooting_pct_cols = ["ts_pct", "3par", "ftr", "efg_pct", "fg_pct", "3pt_pct", "ft_pct", "resp_pct",
+                         "rim_fg_pct", "mid_fg_pct"]
     rate_avg_cols     = ["mpg", "points_avg", "reb_avg", "ast_avg", "steal_avg",
                          "blocks_avg", "to_avg", "on_off", "usg", "bpm",
                          "ast_pct", "tov_pct", "orb_pct", "drb_pct", "trb_pct",

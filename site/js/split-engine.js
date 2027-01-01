@@ -243,7 +243,8 @@ const SplitEngine = (() => {
         trbp: r1(rate(s[P.reb], t.reb + c.trb)), stlp: r1(rate(s[P.stl], c.poss)),
         blkp: r1(rate(s[P.blk], c.fga - c.tpa)),
         _gs100: gs100,
-        astdp: null, advsrc: "season", on_off: null, resp: null, rimr: null, midr: null, thr3r: null,
+        astdp: null, advsrc: "season", on_off: null, resp: null, rimr: null, midr: null, rimfg: null, midfg: null,
+        thr3r: fga > 0 ? r1(100 * s[P.tpa] / fga) : null,
         d2: null, d3: null,
         pm: a.pmg ? s[P.pm] : null, pm_pg: a.pmg ? r1(s[P.pm] / a.pmg) : null,
       });
