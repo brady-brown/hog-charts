@@ -19,7 +19,7 @@ from matplotlib.colors import TwoSlopeNorm, Normalize
 import matplotlib.cm as cm
 
 # Ring radii (feet) — RA / close / mid-to-arc / three.  Match zone-chart.js.
-RA_R, CLOSE_R, ARC_R, THREE_OUT = 4.0, 11.0, 22.146, 27.5
+RA_R, CLOSE_R, ARC_R, THREE_OUT = 4.5, 11.0, 22.146, 27.5
 CORNER_X, Y_MEET = 21.65, np.sqrt(22.146**2 - 21.65**2)   # ~4.658
 
 # (inner_r, outer_r, theta1, theta2) per zone name — angles 0=right .. 180=left.
