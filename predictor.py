@@ -415,7 +415,24 @@ def _name_key(name):
 FRESHMAN_FEATURES = ('fr_top', 'fr_n')
 
 
-def freshman_recruit_features(season, detail=False):
+def _rank_from_grade(rec):
+    """Recruit ranks, with the missing ones estimated from ESPN's grade.
+
+    ESPN grades some recruits without ranking them, mostly international players and
+    late reclassifiers (Egor Demin, Khaman Maluach, Miikka Muurinen). Estimate = the
+    median rank of that class's recruits with the same grade, interpolated between
+    grades. Ungraded recruits (grade 0) stay unranked.
+    """
+    rank = rec['rank'].astype(float).copy()
+    for _, group in rec.groupby('class'):
+        typical = group[group['rank'].notna() & (group['grade'] > 0)].groupby('grade')['rank'].median()
+        missing = group.index[group['rank'].isna() & (group['grade'] >= (typical.index.min() if len(typical) else 999))]
+        if len(missing):
+            rank[missing] = np.interp(group.loc[missing, 'grade'], typical.index, typical.values)
+    return rank
+
+
+def freshman_recruit_features(season, detail=False, grades=False):
     """team_id → the recruiting rank of this season's newcomers (no D-I minutes last season).
 
     recruits.csv (raw_hogcharts/recruiting.py, ESPN's recruiting classes). A newcomer
@@ -423,12 +440,15 @@ def freshman_recruit_features(season, detail=False):
     signed with (classes season-1 and season-2, for a prep/gap year).
       fr_top  Σ (101 - rank) / 100 over ESPN 100 newcomers  (#1 = 1.00, #100 = 0.01)
       fr_n    number of ranked recruits among the newcomers
+    grades: also credit graded recruits ESPN left unranked (_rank_from_grade).
     """
     import os
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "recruits.csv")
     if not os.path.exists(path):
         return pd.DataFrame(columns=['team_id', *FRESHMAN_FEATURES])
     rec = pd.read_csv(path)
+    if grades:
+        rec['rank'] = _rank_from_grade(rec)
     rec = rec[rec['class'] <= season - 1]
     now, before = _player_minutes(season), _player_minutes(season - 1)
     new = now[(now['min'] > 0) & ~now['athlete_id'].isin(set(before['athlete_id']))].copy()
@@ -891,9 +911,10 @@ class TempoPredictor(IsotonicPredictor):
             for c in ROSTER_FEATURES:
                 out[c + '_c'] = (out[c] - out.loc[has, c].mean()).fillna(0.0)
         if self.RETURNING_PRIOR and self.RETURNING_PRIOR.get('freshmen'):
-            if season not in self._freshman_cache:
-                TempoPredictor._freshman_cache[season] = freshman_recruit_features(season)
-            out = out.merge(self._freshman_cache[season], on='team_id', how='left')
+            grades = bool(self.RETURNING_PRIOR.get('freshman_grades'))
+            if (season, grades) not in self._freshman_cache:
+                TempoPredictor._freshman_cache[season, grades] = freshman_recruit_features(season, grades=grades)
+            out = out.merge(self._freshman_cache[season, grades], on='team_id', how='left')
             has = out['ret'].notna()
             for c in FRESHMAN_FEATURES:
                 out[c] = out[c].fillna(0.0)
@@ -934,7 +955,8 @@ class TempoPredictor(IsotonicPredictor):
                 continue
             ck = (self._rating_key(), bool(self.RETURNING_PRIOR.get('transfers')),
                   self.RETURNING_PRIOR.get('transfer_cap'), bool(self.RETURNING_PRIOR.get('history')),
-                  bool(self.RETURNING_PRIOR.get('elite')), bool(self.RETURNING_PRIOR.get('freshmen')), s)
+                  bool(self.RETURNING_PRIOR.get('elite')), bool(self.RETURNING_PRIOR.get('freshmen')),
+                  bool(self.RETURNING_PRIOR.get('freshman_grades')), s)
             if ck not in self._projection_rows:
                 prev, cur = self._season_ratings_cached(s - 1), self._season_ratings_cached(s)
                 frame = self._dev_frame(prev, self._returning(s), prev.set_index('team_id')['n'], season=s)
