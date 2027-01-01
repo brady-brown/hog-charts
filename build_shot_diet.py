@@ -1,29 +1,23 @@
 """
 build_shot_diet.py — per-player "shot diet" tables (rim / mid-range / three).
 
-A player's shot diet is WHERE he shoots from, as a share of his field-goal
-attempts, collapsed into three intuitive buckets:
+A player's shot diet is his field-goal attempts split three ways, by the KIND of
+shot the play-by-play says it was:
 
-    rim   — Restricted Area (inside ~4 ft of the basket): layups, dunks, putbacks
-    mid   — every other two-point attempt (short floaters out to long twos)
+    rim   — layups, dunks and tip-ins
     three — three-point attempts
+    mid   — every other two-point attempt (floaters and hooks out to long twos)
 
-The three rates are computed from the SAME play-by-play shot coordinates, so for
-a player with tracked shots they sum to 100% (heaves and coordinate-less shots
-are dropped from the denominator).  This is deliberately coarser than the 14-zone
-shot chart — it answers "does he live at the rim or settle for jumpers?" at a
-glance, and drops straight into the player-stats table.
+The three shares sum to 100%. Shot type, not location, because it is recorded for
+every season (ESPN's shot coordinates cover only 10-27% of 2021-25 shots) and is
+steadier from arena to arena than where the scorer taps the floor. So Rim% will
+not equal the share of shots in the shot chart's rim zone, which goes by distance.
 
-Coordinate → bucket boundaries MUST stay identical to classify_shot_zones() in
-build_site.py (and classifyZone() in site/js/zone-chart.js) so the diet lines up
-with the shot charts: RA < 4 ft, three at/beyond the 22.146 ft arc (or the corner
-strip), everything else is mid.
-
-SHOT DATA IS CURRENT-SEASON ONLY.  build_shots_data.py only writes
-shots_{SEASON}.parquet for the current season (ESPN's historical shot
-coordinates are unreliable — see the shot-chart pages), so past seasons get no
-diet file and the columns come back blank in build_site.py, exactly like the
-shot charts themselves.
+The average distances further down DO come from the coordinates, sorted into twos
+and threes by the same arc as the shot charts (hoglib.zones). They exist only
+where shots_{SEASON}.parquet does — build_shots_data.py writes it for the current
+season — and are blank for past seasons, whose shares come straight from the
+play-by-play.
 
 Scopes mirror the player-stats scope masks (game-id sets from the schedule):
     shot_diet_{SEASON}.csv          — regular season   (season_type 2, no conf tourney)
@@ -35,8 +29,7 @@ Scopes mirror the player-stats scope masks (game-id sets from the schedule):
           avg_2pa_dist, avg_3pa_dist
 
 Also the average distance (feet, from the center of the hoop) of the player's
-two- and three-point attempts — the same distance that sorts shots into the
-buckets above. ESPN places shots on a 1-ft grid, so these are good to ~0.5 ft
+two- and three-point attempts. ESPN places shots on a 1-ft grid, so these are good to ~0.5 ft
 on a season's worth of attempts. Blank below MIN_DIST_ATTEMPTS of that kind.
 
 Team tables, same scopes (shot_diet_team_{SEASON}{suffix}.csv, Team Stats):
@@ -57,6 +50,8 @@ PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 
 from hoglib.season import detect_season
 SEASON = detect_season()
+
+RIM_SHOT_TYPES = ["LayUpShot", "DunkShot", "TipShot"]   # play-by-play type_text
 
 # Below this many tracked FGA in a scope, the diet is too small a sample to trust,
 # so the rates are left blank (matches the rotation-player focus of the table).
@@ -84,64 +79,67 @@ def _game_scopes():
             "_conf": s.conf, "_nonconf": s.nonconf}
 
 
-def _classified_shots():
-    """Load the shot parquet and label each FGA rim / mid / three.
+def _shots_path():
+    return os.path.join(PROJECT_ROOT, f"shots_{SEASON}.parquet")
 
-    Mirrors classify_shot_zones() in build_site.py but collapses the 14 zones to
-    three buckets. Returns rows with game_id, team_id, athlete_id and one of the
-    bucket columns set; heaves and coordinate-less shots are dropped.
-    """
-    shots_path = os.path.join(PROJECT_ROOT, f"shots_{SEASON}.parquet")
-    if not os.path.exists(shots_path):
-        print(f"  [warn] {shots_path} not found — no shot-diet tables written")
-        return None
 
-    shots = pd.read_parquet(
-        shots_path, columns=["game_id", "team_id", "athlete_id_1", "home_team_id", "away_team_id",
-                             "coordinate_x", "coordinate_y", "type_text", "text"])
+def _field_goal_attempts():
+    """Every FGA with a known shooter, from the shot file or the play-by-play."""
+    columns = ["game_id", "team_id", "athlete_id_1", "home_team_id", "away_team_id",
+               "coordinate_x", "coordinate_y", "type_text", "text"]
+    if os.path.exists(_shots_path()):
+        shots = pd.read_parquet(_shots_path(), columns=columns)
+    else:
+        from hoglib import feeds
+        pbp = feeds.load_pbp(SEASON)
+        shots = pbp.loc[pbp["shooting_play"] == True, columns].copy()
     shots = shots.rename(columns={"athlete_id_1": "athlete_id"})
-    # The shot file holds free throws too, placed at the basket (0 ft). Drop them
-    # exactly as build_site.py does before its shot charts — counted, they read
-    # as rim attempts and pull every two-point distance toward 0.
+    # Free throws are shooting plays too, placed at the basket (0 ft). Drop them
+    # exactly as build_site.py does before its shot charts.
     is_free_throw = (shots["type_text"].str.contains("Free", case=False, na=False)
                      | shots["text"].str.contains("free throw", case=False, na=False))
-    shots = shots[~is_free_throw].drop(columns=["type_text", "text"])
+    shots = shots[~is_free_throw].copy()
     for col in ("game_id", "team_id", "athlete_id", "home_team_id", "away_team_id"):
         shots[col] = pd.to_numeric(shots[col], errors="coerce").astype("Int64")
-    shots = shots.dropna(subset=["game_id", "team_id", "athlete_id",
-                                 "coordinate_x", "coordinate_y"]).copy()
+    return shots.dropna(subset=["game_id", "team_id", "athlete_id"])
 
-    # Boundary constants shared with the 14-zone classifier (hoglib.zones), so
-    # the coarse rim/mid/three split lines up with the shot chart.
-    from hoglib.zones import RESTRICTED_RADIUS as RA, THREE_POINT_RADIUS as THREE, CORNER_X
-    Y_MEET = np.sqrt(THREE**2 - CORNER_X**2)
 
+def _typed_shots(shots):
+    """Label each FGA rim / mid / three from its play-by-play type and text."""
+    is_rim   = shots["type_text"].isin(RIM_SHOT_TYPES)
+    is_three = ~is_rim & shots["text"].str.contains("three point", case=False, na=False)
+    # A jumper with no description could be a two or a three, so leave it out.
+    known = is_rim | shots["text"].notna()
+    out = shots[["game_id", "team_id", "athlete_id"]].assign(
+        is_rim=is_rim.astype(int), is_mid=(~is_rim & ~is_three).astype(int),
+        is_three=is_three.astype(int))
+    return out[known]
+
+
+def _located_shots(shots):
+    """FGA with a location: distance, and two or three by the shot chart's arc.
+
+    Mirrors classify_shot_zones() in hoglib/zones.py; heaves are dropped.
+    """
+    from hoglib.zones import THREE_POINT_RADIUS as THREE, CORNER_X
+    shots = shots.dropna(subset=["coordinate_x", "coordinate_y"])
     lateral  = -shots["coordinate_y"]
     toward   = 41.75 - shots["coordinate_x"].abs()
     distance = np.sqrt(lateral**2 + toward**2)
-
-    is_heave = distance >= 40
-    is_rim   = ~is_heave & (distance < RA)
-    is_three = ~is_heave & ~is_rim & (
-        (distance >= THREE) | ((lateral.abs() >= CORNER_X) & (toward <= Y_MEET)))
-    is_mid   = ~is_heave & ~is_rim & ~is_three
-
-    shots = shots[~is_heave].copy()
-    shots["is_rim"]   = is_rim[~is_heave].astype(int)
-    shots["is_mid"]   = is_mid[~is_heave].astype(int)
-    shots["is_three"] = is_three[~is_heave].astype(int)
-    shots["dist"]     = distance[~is_heave]
-    return shots
+    is_three = (distance >= THREE) | (
+        (lateral.abs() >= CORNER_X) & (toward <= np.sqrt(THREE**2 - CORNER_X**2)))
+    shots = shots.assign(dist=distance, is_three=is_three.astype(int))
+    return shots[distance < 40]
 
 
-def _scope_table(shots, games):
+def _scope_table(typed, located, games):
     """One scope's per-(team, player) shot-diet table for a game-id set."""
     cols = ["athlete_id", "team_id", "fga", "rim_rate", "mid_rate", "three_rate",
             "avg_2pa_dist", "avg_3pa_dist"]
     if not games:
         return pd.DataFrame(columns=cols)
 
-    s = shots[shots["game_id"].isin(games)]
+    s = typed[typed["game_id"].isin(games)]
     grouped = (s.groupby(["team_id", "athlete_id"])[["is_rim", "is_mid", "is_three"]]
                  .sum().reset_index())
     grouped["fga"] = grouped[["is_rim", "is_mid", "is_three"]].sum(axis=1)
@@ -153,7 +151,8 @@ def _scope_table(shots, games):
         grouped[rate] = np.where(
             enough, (100 * grouped[bucket] / grouped["fga"]).round(1), np.nan)
 
-    # Average attempt distance by kind (two = rim + mid).
+    # Average attempt distance by kind.
+    s = located[located["game_id"].isin(games)]
     s = s.assign(is_two=1 - s["is_three"])
     for flag, out in (("is_two", "avg_2pa_dist"), ("is_three", "avg_3pa_dist")):
         kind = s[s[flag] == 1].groupby(["team_id", "athlete_id"])["dist"].agg(["mean", "size"])
@@ -186,18 +185,21 @@ def _team_table(shots, games):
 
 def main():
     print(f"Building shot-diet tables for {SEASON} …")
-    shots = _classified_shots()
-    if shots is None:
-        return
+    has_locations = os.path.exists(_shots_path())
+    shots = _field_goal_attempts()
+    typed = _typed_shots(shots)
+    located = _located_shots(shots) if has_locations else _located_shots(shots.iloc[:0])
     scopes = _game_scopes()
-    print(f"  {len(shots):,} tracked FGA; scope game counts: "
+    print(f"  {len(typed):,} tracked FGA; scope game counts: "
           + ", ".join(f"{k or 'reg'}={len(v)}" for k, v in scopes.items()))
     for suffix, games in scopes.items():
-        tbl = _scope_table(shots, games)
+        tbl = _scope_table(typed, located, games)
         path = os.path.join(PROJECT_ROOT, f"shot_diet_{SEASON}{suffix}.csv")
         tbl.to_csv(path, index=False)
         print(f"  {os.path.basename(path)} — {len(tbl)} players")
-        team = _team_table(shots, games)
+        if not has_locations:
+            continue
+        team = _team_table(located, games)
         path = os.path.join(PROJECT_ROOT, f"shot_diet_team_{SEASON}{suffix}.csv")
         team.to_csv(path, index=False)
         print(f"  {os.path.basename(path)} — {len(team)} teams")

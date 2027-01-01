@@ -13,7 +13,9 @@ import numpy as np
 import pandas as pd
 
 # Ring boundaries (feet from the basket) and the college three-point geometry.
-RESTRICTED_RADIUS = 4.0     # RA: inside this is the restricted area / rim
+RESTRICTED_RADIUS = 4.5     # rim zone. Half a foot past the painted 4 ft arc: ESPN
+                            # places shots on a 1-ft grid, and its 4 ft shots are 90%
+                            # layups/dunks/tips made at 54% (5 ft: 47%)
 CLOSE_RADIUS      = 11.0    # close-mid extends from RA out to here
 THREE_POINT_RADIUS = 22.146  # college 3PT arc radius
 CORNER_X          = 21.65   # corner-three straight sections at |lateral| = this
@@ -64,7 +66,7 @@ def classify_shot_zones(shot_df):
 
     14-wedge "2K-style" scheme.  Boundaries MUST match the SVG polygons and
     classifyZone() in site/js/zone-chart.js:
-        rings    RA<4ft · close 4-11ft · mid 11ft-arc · three beyond arc
+        rings    RA<4.5ft · close 4.5-11ft · mid 11ft-arc · three beyond arc
         3PT line college arc r=22.146ft, corner straights at |lat|=21.65ft
         angle    0deg = right baseline, 90deg = straight out, 180deg = left
     Returns a Series of zone name strings.

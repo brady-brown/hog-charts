@@ -43,7 +43,7 @@ const ZoneChart = (function () {
     if (dist >= 40) return -1;
     let ang = Math.atan2(out, lat) * 180 / Math.PI;
     if (ang < -90) ang += 360;
-    const RA = 4.0, CLOSE = 11.0, THREE = 22.146, CX = 21.65;
+    const RA = 4.5, CLOSE = 11.0, THREE = 22.146, CX = 21.65;
     const YMEET = Math.sqrt(THREE * THREE - CX * CX);
     if (dist < RA) return 0;
     const is3 = dist >= THREE || (Math.abs(lat) >= CX && out <= YMEET);
@@ -105,7 +105,7 @@ const ZoneChart = (function () {
   const VB_W = 500 + 2 * PAD, VB_H = (Y_MAX - Y_MIN) + 2 * PAD;
   const cx = x => x + 250 + PAD, cy = y => (Y_MAX - y) + PAD;
   const pt = (x, y) => `${cx(x).toFixed(2)},${cy(y).toFixed(2)}`;
-  const R_RA = 40, R_CLOSE = 110, R_3 = 221.46, CORNER = 216.5, Y_BASE = -52.5;
+  const R_RA = 45, R_CLOSE = 110, R_3 = 221.46, CORNER = 216.5, Y_BASE = -52.5;
   const Y_MEET = Math.sqrt(R_3 * R_3 - CORNER * CORNER);
   const polar = (r, d) => [r * Math.cos(d * Math.PI / 180), r * Math.sin(d * Math.PI / 180)];
   const arc = (r, a1, a2) => {
@@ -214,7 +214,7 @@ const ZoneChart = (function () {
       path.addEventListener("mousemove", e => {
         const r = area.getBoundingClientRect();
         tip.innerHTML =
-          `<div class="t">${name}</div>` +
+          `<div class="t">${name === "Restricted Area" ? "Rim" : name}</div>` +
           `<div class="s">${z.m}/${z.a} FG</div>` +
           `<div class="p" style="color:${colorRel(z.pct, base)}">${(z.pct * 100).toFixed(1)}% FG</div>` +
           `<div class="r" style="color:${rel >= 0 ? "#7fd8a0" : "#e08a82"}">${rel >= 0 ? "+" : ""}${rel.toFixed(1)}% vs NCAA avg (${(base * 100).toFixed(0)}%)</div>` +

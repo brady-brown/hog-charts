@@ -841,9 +841,9 @@ def build_player_stats_json(csv_path, onoff_csv_path, bios_dict=None,
 
     # --- Shot diet (rim / mid-range / three share of FGA) ---
     # Precomputed per scope by build_shot_diet.py from play-by-play shot
-    # coordinates — current season only, so past seasons come back blank. Keyed
-    # by (athlete_id, team_id) to survive mid-season transfers.
-    # Also the average distance (ft) of the player's two- and three-point attempts.
+    # types. Keyed by (athlete_id, team_id) to survive mid-season transfers. Also the
+    # average distance (ft) of the player's two- and three-point attempts, which needs
+    # shot coordinates: current season only, blank for past seasons.
     _diet_cols = ["rim_rate", "mid_rate", "three_rate", "avg_2pa_dist", "avg_3pa_dist"]
     for _diet_col in _diet_cols:
         player_stats_df[_diet_col] = None
@@ -995,8 +995,8 @@ if not HAS_SUBS:
     onoff_overall_csv = onoff_conf_csv = onoff_all_csv = None
     points_resp_csv = points_resp_conf_csv = points_resp_nonconf_csv = None
 
-# Shot-diet tables (rim/mid/three share of FGA) — one per scope, current season
-# only (build_shot_diet.py); merged by (athlete_id, team_id).
+# Shot-diet tables (rim/mid/three share of FGA) — one per scope
+# (build_shot_diet.py); merged by (athlete_id, team_id).
 _shot_diet = lambda suffix: os.path.join(PROJECT_ROOT, f"shot_diet_{SEASON}{suffix}.csv")
 
 # Plus-minus per player-game from the Lineup Builder stints (live season only —
