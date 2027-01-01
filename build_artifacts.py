@@ -76,9 +76,13 @@ PREDICTION_THREE_PT_REGRESSION = (600, 1500)
 # freshmen: newcomers' ESPN recruiting ranks (recruits.csv, refreshed once a year with
 # `python -m raw_hogcharts.recruiting {class}`). Teams with the biggest freshman
 # classes went from 2.7 pts underrated in Nov-Dec to 1.3; 51.9% vs close overall.
+# freshman_grades: recruits ESPN graded but didn't rank (mostly international players)
+# get a rank estimated from their grade. A tie in the line study (8.961 either way);
+# on so a top recruit doesn't count for nothing.
 # Predictions only, like the 3P% setting. None = last season's rating as-is.
 PREDICTION_RETURNING_PRIOR = {"mode": "projection", "transfers": True, "transfer_cap": 1.0,
-                              "history": True, "elite": True, "freshmen": True}
+                              "history": True, "elite": True, "freshmen": True,
+                              "freshman_grades": True}
 # k in the preseason rating's weight k/(n+k): it counts for half after 10 games. Retested
 # once the roster projection used BPM: 10 beat 7 in all six seasons of the 2021-26 line
 # study (miss 8.975 -> 8.961, Nov 9.63 -> 9.57); 12 tied, 15+ was worse. Predictions only.
