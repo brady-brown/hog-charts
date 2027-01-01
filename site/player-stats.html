@@ -109,6 +109,15 @@
     /* column group separators */
     .grp-sep { border-left: 1px solid var(--line) !important; }
 
+    .sec-row th { cursor: default; text-align: center; color: var(--ink); padding-bottom: 3px; border-bottom: none; }
+
+    /* phone: four tabs only fit when the Stats label sits above them */
+    @media (max-width: 480px) {
+      #stats-tabs { flex-wrap: wrap; }
+      #stats-tabs .ctl-label { flex: 0 0 100%; }
+      #stats-tabs .seg button { padding-left: 9px; padding-right: 9px; }
+    }
+
     /* stat-group toggle */
     /* .col-toggle groups use the shared .seg look (css/style.css) */
 
@@ -200,10 +209,11 @@
   </div>
 
   <div class="ctl-row">
-    <div class="ctl-group"><span class="ctl-label">Stats</span>
+    <div class="ctl-group" id="stats-tabs"><span class="ctl-label">Stats</span>
       <div class="col-toggle seg">
         <button class="active" onclick="setGroup('box')">Box Score</button>
         <button onclick="setGroup('advanced')">Advanced</button>
+        <button onclick="setGroup('shooting')">Shooting Splits</button>
         <button onclick="setGroup('npoy')">NPOY</button>
       </div>
     </div>
@@ -288,8 +298,6 @@ const COL_GROUPS = {
     { key:"gp",    label:"GP",    dir:"desc", dec:0, tip:"Games played" },
   ],
   advanced: [
-    { key:"ts",    label:"TS%",   dir:"desc", tip:"True shooting%: PTS / (2 × (FGA + 0.44×FTA))", pct:true },
-    { key:"efg",   label:"eFG%",  dir:"desc", tip:"Effective FG%: (FGM + 0.5×3PM) / FGA", pct:true },
     { key:"usg",   label:"USG%",  dir:"desc", tip:"Usage rate: share of team possessions used while on floor" },
     { key:"resp",  label:"Resp%", dir:"desc", pct:true, tip:"Points responsible: of the points the team scores while the player is on the floor, the share he scored (every made FG + FT) or assisted. Regular season, from play-by-play + on-court stints." },
     { key:"astp",  label:"AST%",  dir:"desc", tip:"Assist%: share of teammates' made field goals the player assisted while on the floor. Computed from actual on-court stints where lineup data allows, otherwise a season estimate." },
@@ -299,18 +307,24 @@ const COL_GROUPS = {
     { key:"trbp",  label:"TRB%",  dir:"desc", tip:"Total rebound%: share of all available rebounds grabbed while on the floor. On-court (stint-based) where lineup data allows, else season estimate." },
     { key:"stlp",  label:"STL%",  dir:"desc", tip:"Steal%: share of opponent possessions ended by a steal while on the floor. On-court (stint-based) where lineup data allows, else season estimate." },
     { key:"blkp",  label:"BLK%",  dir:"desc", tip:"Block%: share of opponent two-point attempts blocked while on the floor. On-court (stint-based) where lineup data allows, else season estimate." },
-    { key:"astdp", label:"Ast'd%",dir:"desc", tip:"Assisted FG%: share of the player's own made field goals that were set up by a teammate (counted straight from play-by-play)." },
-    { key:"fg",    label:"FG%",   dir:"desc", tip:"Field goal percentage", pct:true },
-    { key:"fg3",   label:"3P%",   dir:"desc", tip:"Three-point percentage", pct:true },
-    { key:"ft",    label:"FT%",   dir:"desc", tip:"Free throw percentage", pct:true },
-    { key:"par3",  label:"3PAr",  dir:"desc", tip:"Three-point attempt rate: 3PA / FGA", pct:true },
-    { key:"ftr",   label:"FTr",   dir:"desc", tip:"Free throw rate: FTA / FGA", pct:true },
-    { key:"rimr",  label:"Rim%",  dir:"desc", tip:"Shot diet — share of the player's field-goal attempts that are layups, dunks, or tip-ins. From play-by-play." },
-    { key:"midr",  label:"Mid%",  dir:"desc", tip:"Shot diet — share of field-goal attempts that are any other two-pointer." },
-    { key:"thr3r", label:"3PA%",  dir:"desc", tip:"Shot diet — share of field-goal attempts taken from three. Rim% + Mid% + 3PA% sum to 100." },
-    { key:"d2",    label:"2PA Dist", dir:"desc", tip:"Average distance of the player's two-point attempts, in feet from the basket (min 10 attempts). From play-by-play shot locations; current season only." },
-    { key:"d3",    label:"3PA Dist", dir:"desc", tip:"Average distance of the player's three-point attempts, in feet from the basket (min 10 attempts). From play-by-play shot locations; current season only." },
     { key:"on_off",label:"On/Off",dir:"desc", tip:"Net rating differential on vs. off court (min 200 poss)" },
+  ],
+  // Columns sit under section headings (sec), in this order.
+  shooting: [
+    { sec:"Shot Diet", key:"rimr",  label:"Rim%",  dir:"desc", tip:"Share of the player's field-goal attempts that are layups, dunks, or tip-ins. From play-by-play." },
+    { sec:"Shot Diet", key:"midr",  label:"Mid%",  dir:"desc", tip:"Share of field-goal attempts that are any other two-pointer." },
+    { sec:"Shot Diet", key:"thr3r", label:"3PA%",  dir:"desc", tip:"Share of field-goal attempts taken from three. Rim% + Mid% + 3PA% sum to 100." },
+    { sec:"Efficiency", key:"rimfg", label:"Rim FG%", dir:"desc", pct:true, tip:"Field goal percentage on layups, dunks, and tip-ins (min 10 attempts)" },
+    { sec:"Efficiency", key:"midfg", label:"Mid FG%", dir:"desc", pct:true, tip:"Field goal percentage on all other two-pointers (min 10 attempts)" },
+    { sec:"Efficiency", key:"fg3",   label:"3P%",   dir:"desc", tip:"Three-point percentage", pct:true },
+    { sec:"Overall", key:"ts",    label:"TS%",   dir:"desc", tip:"True shooting%: PTS / (2 × (FGA + 0.44×FTA))", pct:true },
+    { sec:"Overall", key:"efg",   label:"eFG%",  dir:"desc", tip:"Effective FG%: (FGM + 0.5×3PM) / FGA", pct:true },
+    { sec:"Overall", key:"fg",    label:"FG%",   dir:"desc", tip:"Field goal percentage", pct:true },
+    { sec:"Overall", key:"ft",    label:"FT%",   dir:"desc", tip:"Free throw percentage", pct:true },
+    { sec:"Overall", key:"ftr",   label:"FTr",   dir:"desc", tip:"Free throw rate: FTA / FGA", pct:true },
+    { sec:"Overall", key:"astdp", label:"Ast'd%",dir:"desc", tip:"Assisted FG%: share of the player's own made field goals that were set up by a teammate (counted straight from play-by-play)." },
+    { sec:"Distance", key:"d2",    label:"2PA Dist", dir:"desc", tip:"Average distance of the player's two-point attempts, in feet from the basket (min 10 attempts). From play-by-play shot locations; current season only." },
+    { sec:"Distance", key:"d3",    label:"3PA Dist", dir:"desc", tip:"Average distance of the player's three-point attempts, in feet from the basket (min 10 attempts). From play-by-play shot locations; current season only." },
   ],
   // National Player of the Year model (build_npoy.py). Regular season only, whatever
   // the Games toggle says. Players who missed 40%+ of their team's games have none.
@@ -362,15 +376,17 @@ let prevSortCol = "ppg", prevSortDir = "desc"; // restore sort when leaving cust
 let SEASON     = null;
 let CUR_SEASON = null;   // newest/live season — only it has shot data
 let HAS_ONOFF  = true;   // false for historical seasons / postseason with no on/off computed
+let HAS_DIST   = true;   // false for past seasons / Custom scope: no shot locations
 let handlersBound = false; // guard so filter listeners bind only once
 let IMPACT_MODAL_CACHE = {}; // cross-loaded impact data, keyed by "${SEASON}-${scope}"
 
 function activeScope() { return PS[curScope]; }
 
-// Advanced columns, minus On/Off when this season has none computed.
+// The open tab's columns, minus On/Off or shot distances when this season has none.
 function activeCols() {
   let cols = COL_GROUPS[colGroup === "box" && boxBasis === "tot" ? "boxtot" : colGroup];
   if (colGroup === "advanced" && !HAS_ONOFF) cols = cols.filter(c => c.key !== "on_off");
+  if (colGroup === "shooting" && !HAS_DIST) cols = cols.filter(c => c.key !== "d2" && c.key !== "d3");
   return cols;
 }
 
@@ -577,6 +593,8 @@ async function reload() {
 
   // On/Off is only computed for some seasons — drop the column when absent.
   HAS_ONOFF = PS.all.some(p => p.on_off != null);
+  HAS_DIST  = PS.all.some(p => p.d2 != null);
+  if (!HAS_DIST && (sortCol === "d2" || sortCol === "d3")) { resetSort(); }
 
   populateFilterDropdowns();
   buildHead();
@@ -620,12 +638,11 @@ function setBoxBasis(b) {
 
 function setGroup(g) {
   colGroup = g;
-  sortCol  = activeCols()[0].key;
-  sortDir  = activeCols()[0].dir;
+  resetSort();
   document.getElementById("box-basis").hidden = g !== "box";
   // only toggle within the first col-toggle group
   document.querySelectorAll(".col-toggle")[0].querySelectorAll("button")
-    .forEach((b,i) => b.classList.toggle("active", ["box","advanced","npoy"][i] === g));
+    .forEach((b,i) => b.classList.toggle("active", ["box","advanced","shooting","npoy"][i] === g));
   buildHead();
   render();
 }
@@ -656,12 +673,32 @@ async function setScope(scope) {
   applyScopeMinDefaults(scope);
   allPlayers = activeScope();
   HAS_ONOFF  = allPlayers.some(p => p.on_off != null);
+  HAS_DIST   = allPlayers.some(p => p.d2 != null);
   populateFilterDropdowns();
   // reset sort to first col of current group so we don't sort on a null column
-  sortCol = activeCols()[0].key;
-  sortDir = activeCols()[0].dir;
+  resetSort();
   buildHead();
   render();
+}
+
+// Sort by the open tab's first column that has any values (Rim% is blank in Custom scope).
+function resetSort() {
+  const cols = activeCols();
+  const c = cols.find(c => allPlayers.some(p => p[c.key] != null)) ?? cols[0];
+  sortCol = c.key;
+  sortDir = c.dir;
+}
+
+// True on the first column of a section after the first: draws the divider.
+const startsSection = (cols, i) => i > 0 && cols[i].sec !== cols[i - 1].sec;
+
+// The heading row above the columns, for tabs whose columns have sections.
+function sectionRow(cols) {
+  if (!cols[0].sec) return "";
+  const secs = [];
+  cols.forEach((c, i) => { if (i === 0 || startsSection(cols, i)) secs.push([c.sec, 0]); secs[secs.length - 1][1]++; });
+  return `<tr class="sec-row"><th></th><th></th><th colspan="2"></th>${
+    secs.map(([name, n], i) => `<th colspan="${n}" class="${i ? "grp-sep" : ""}">${name}</th>`).join("")}</tr>`;
 }
 
 function buildHead() {
@@ -672,12 +709,12 @@ function buildHead() {
     return `<th data-col="${key}" data-dir="${dir}" class="${cls} ${extra}" title="${tip}">${label}</th>`;
   };
   const sortCls = key => sortCol === key ? (sortDir === "asc" ? "sort-asc" : "sort-desc") : "";
-  thead.innerHTML = `<tr>
+  thead.innerHTML = `${sectionRow(cols)}<tr>
     <th class="${sortCls("_rank")}" data-col="_rank" data-dir="asc">#</th>
     <th class="${sortCls("n")}" data-col="n" data-dir="asc" style="min-width:200px">Player</th>
     <th data-col="t" data-dir="asc">Team</th>
     <th data-col="conf" data-dir="asc">Conf</th>
-    ${cols.map(c => makeTh(c.key, c.label, c.dir, c.tip, "num")).join("")}
+    ${cols.map((c, i) => makeTh(c.key, c.label, c.dir, c.tip, startsSection(cols, i) ? "num grp-sep" : "num")).join("")}
   </tr>`;
   thead.querySelectorAll("th[data-col]").forEach(th => {
     th.addEventListener("click", () => {
@@ -700,14 +737,15 @@ const STAT_FILTER_GROUPS = [
   ["Totals", [["pts","PTS"],["tpm","3PM"],["reb","REB"],["ast","AST"],["stl","STL"],["blk","BLK"],["tov","TOV"],["pm","+/-"],["min","MIN"]]],
   ["Shooting volume", [["fg3m","3PM/g"],["fg3a","3PA/g"],["fg2m","2PM/g"],["fg2a","2PA/g"],
                        ["fgmpg","FGM/g"],["fgapg","FGA/g"],["ftmpg","FTM/g"],["ftapg","FTA/g"]]],
-  ["Shooting %", [["ts","TS%"],["efg","eFG%"],["fg","FG%"],["fg3","3P%"],["ft","FT%"],
+  ["Shooting %", [["ts","TS%"],["efg","eFG%"],["fg","FG%"],["ft","FT%"],
                   ["par3","3PAr"],["ftr","FTr"]]],
+  ["Shooting by spot", [["rimfg","Rim FG%"],["midfg","Mid FG%"],["fg3","3P%"]]],
   ["Shot diet", [["rimr","Rim%"],["midr","Mid%"],["thr3r","3PA%"],["d2","2PA Dist"],["d3","3PA Dist"]]],
   ["Advanced", [["usg","USG%"],["resp","Resp%"],["astp","AST%"],["tovp","TOV%"],["orbp","ORB%"],["drbp","DRB%"],
                 ["trbp","TRB%"],["stlp","STL%"],["blkp","BLK%"],["astdp","Ast'd%"],["on_off","On/Off"]]],
 ];
 // Stats stored as 0-1 fractions; a threshold of "40" should mean 40%.
-const PCT_STATS = new Set(["ts","efg","fg","fg3","ft","par3","ftr","resp"]);
+const PCT_STATS = new Set(["ts","efg","fg","fg3","rimfg","midfg","ft","par3","ftr","resp"]);
 // Stats where a LOWER value is better (matters for percentile-rank thresholds).
 const LOWER_BETTER = new Set(["tpg","tovp","tov"]);
 // Every key offered in a filter row (used to build percentile pools).
@@ -898,25 +936,26 @@ function rowHTML(p, idx) {
   const cols = activeCols();
   const posG = posGroup(p.pos);
   const posLbl = p.pos ?? "—";
-  const cells = cols.map(c => {
+  const cells = cols.map((c, i) => {
+    const num = startsSection(cols, i) ? "num grp-sep" : "num";
     if (displayMode === "pct" && !PCT_EXCLUDE.has(c.key)) {
       const pr = pctRank(c.key, p[c.key], c.dir === "desc");
-      if (pr == null) return `<td class="num"><span style="color:var(--muted)">—</span></td>`;
+      if (pr == null) return `<td class="${num}"><span style="color:var(--muted)">—</span></td>`;
       const { bg, fg } = pctColor(pr);
       // Below the sample threshold → blur the percentile (kept out of the pool).
       if (!pctQualified(p))
-        return `<td class="num ps-pct-blur" title="Not enough games/minutes for a reliable percentile (min ${pctMinGp()} GP & ${PCT_MIN_MPG} MPG)" style="color:${fg};font-weight:700">${Math.round(pr)}</td>`;
-      return `<td class="num" style="background:${bg};color:${fg};font-weight:700">${Math.round(pr)}</td>`;
+        return `<td class="${num} ps-pct-blur" title="Not enough games/minutes for a reliable percentile (min ${pctMinGp()} GP & ${PCT_MIN_MPG} MPG)" style="color:${fg};font-weight:700">${Math.round(pr)}</td>`;
+      return `<td class="${num}" style="background:${bg};color:${fg};font-weight:700">${Math.round(pr)}</td>`;
     }
     if (c.fmt) {
       const txt = c.fmt(p);
-      return `<td class="num">${txt == null ? v(null) : txt}</td>`;
+      return `<td class="${num}">${txt == null ? v(null) : txt}</td>`;
     }
     const signed = c.key === "on_off" || c.signed;
     const cls  = c.key === "on_off" ? onOffClass(p[c.key]) : "";
     const sign = signed && p[c.key] != null && p[c.key] > 0 ? "+" : "";
     const dec  = c.dec ?? 1;
-    return `<td class="num ${cls}">${sign}${v(p[c.key], c.pct, dec)}</td>`;
+    return `<td class="${num} ${cls}">${sign}${v(p[c.key], c.pct, dec)}</td>`;
   }).join("");
   return `<tr onclick="openModal(_currentRows[${idx}])" title="View player card">
     <td class="rk num">${idx + 1}</td>

@@ -13,6 +13,9 @@ every season (ESPN's shot coordinates cover only 10-27% of 2021-25 shots) and is
 steadier from arena to arena than where the scorer taps the floor. So Rim% will
 not equal the share of shots in the shot chart's rim zone, which goes by distance.
 
+rim_fg_pct and mid_fg_pct are his FG% (0-1) on those same attempts, blank below
+MIN_FG_PCT_ATTEMPTS of them.
+
 The average distances further down DO come from the coordinates, sorted into twos
 and threes by the same arc as the shot charts (hoglib.zones). They exist only
 where shots_{SEASON}.parquet does — build_shots_data.py writes it for the current
@@ -26,7 +29,7 @@ Scopes mirror the player-stats scope masks (game-id sets from the schedule):
     shot_diet_{SEASON}_conf.csv     — conference        (regular league games)
     shot_diet_{SEASON}_nonconf.csv  — non-conference    (regular games, not league)
     each: athlete_id, team_id, fga, rim_rate, mid_rate, three_rate,
-          avg_2pa_dist, avg_3pa_dist
+          rim_fg_pct, mid_fg_pct, avg_2pa_dist, avg_3pa_dist
 
 Also the average distance (feet, from the center of the hoop) of the player's
 two- and three-point attempts. ESPN places shots on a 1-ft grid, so these are good to ~0.5 ft
@@ -58,6 +61,8 @@ RIM_SHOT_TYPES = ["LayUpShot", "DunkShot", "TipShot"]   # play-by-play type_text
 MIN_TRACKED_FGA = 20
 # Fewest two- (or three-) point attempts for an average distance of that kind.
 MIN_DIST_ATTEMPTS = 10
+# Fewest attempts at a spot for a FG% there.
+MIN_FG_PCT_ATTEMPTS = 10
 
 
 def _game_scopes():
@@ -86,7 +91,7 @@ def _shots_path():
 def _field_goal_attempts():
     """Every FGA with a known shooter, from the shot file or the play-by-play."""
     columns = ["game_id", "team_id", "athlete_id_1", "home_team_id", "away_team_id",
-               "coordinate_x", "coordinate_y", "type_text", "text"]
+               "coordinate_x", "coordinate_y", "type_text", "text", "scoring_play"]
     if os.path.exists(_shots_path()):
         shots = pd.read_parquet(_shots_path(), columns=columns)
     else:
@@ -112,7 +117,7 @@ def _typed_shots(shots):
     known = is_rim | shots["text"].notna()
     out = shots[["game_id", "team_id", "athlete_id"]].assign(
         is_rim=is_rim.astype(int), is_mid=(~is_rim & ~is_three).astype(int),
-        is_three=is_three.astype(int))
+        is_three=is_three.astype(int), made=(shots["scoring_play"] == True).astype(int))
     return out[known]
 
 
@@ -135,6 +140,7 @@ def _located_shots(shots):
 def _scope_table(typed, located, games):
     """One scope's per-(team, player) shot-diet table for a game-id set."""
     cols = ["athlete_id", "team_id", "fga", "rim_rate", "mid_rate", "three_rate",
+            "rim_fg_pct", "mid_fg_pct",
             "avg_2pa_dist", "avg_3pa_dist"]
     if not games:
         return pd.DataFrame(columns=cols)
@@ -150,6 +156,12 @@ def _scope_table(typed, located, games):
                          ("is_three", "three_rate")):
         grouped[rate] = np.where(
             enough, (100 * grouped[bucket] / grouped["fga"]).round(1), np.nan)
+
+    # FG% on rim and mid attempts. (Threes already have one, from the box score.)
+    for bucket, out in (("is_rim", "rim_fg_pct"), ("is_mid", "mid_fg_pct")):
+        kind = s[s[bucket] == 1].groupby(["team_id", "athlete_id"])["made"].agg(["mean", "size"])
+        kind[out] = kind["mean"].where(kind["size"] >= MIN_FG_PCT_ATTEMPTS).round(3)
+        grouped = grouped.merge(kind[[out]].reset_index(), on=["team_id", "athlete_id"], how="left")
 
     # Average attempt distance by kind.
     s = located[located["game_id"].isin(games)]
