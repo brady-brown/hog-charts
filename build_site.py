@@ -1485,8 +1485,11 @@ write_line_log(SEASON_DATA_DIR, feeds.load_lines(SEASON))
 # Team Stats splits: every D-I game's box score for the page's in-browser split
 # engine (site/js/split-engine.js), plus the NCAA NET for its quadrant filter.
 from hoglib.splits import write_team_games, write_player_games
+from hoglib.shot_types import field_goal_attempts, player_game_shots, shots_path
 _split_games = write_team_games(SEASON_DATA_DIR, SEASON, feeds.load_team_box(SEASON), feeds.load_schedule(SEASON))
-write_player_games(SEASON_DATA_DIR, _split_games, feeds.load_player_box(SEASON), plus_minus=_PM_PER_GAME)
+write_player_games(SEASON_DATA_DIR, _split_games, feeds.load_player_box(SEASON), plus_minus=_PM_PER_GAME,
+                   shots=player_game_shots(field_goal_attempts(PROJECT_ROOT, SEASON),
+                                           has_locations=os.path.exists(shots_path(PROJECT_ROOT, SEASON))))
 # Net rating before/after every game (team page Résumé tab).
 from hoglib.rating_log import write_rating_log
 write_rating_log(SEASON_DATA_DIR, SEASON, _split_games, feeds.load_team_box(SEASON))

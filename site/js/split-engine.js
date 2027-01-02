@@ -24,9 +24,8 @@
    Players: data/{season}/splits/player-games.json rows
      [game_index, side (0 home / 1 away), athlete_id, ...stats] are joined to the
    team games that pass the filter, then rated the way build_site.py's
-   build_player_stats_json does it (season-total approximations — the stint,
-   play-by-play and on/off columns can't be rebuilt from box scores, so they
-   come back null).
+   build_player_stats_json does it (season-total approximations — the stint
+   and on/off columns can't be rebuilt from these rows, so they come back null).
 
    API
      SplitEngine.index(payload)                → ix
@@ -182,6 +181,21 @@ const SplitEngine = (() => {
     const P = Object.fromEntries(pp.stats.map((s, i) => [s, i])), k = pp.stats.length, S = ix.at;
 
     // Team totals (sums of player lines) and opponent context, over the picked games.
+    // Shooting Splits, from play-by-play counts. Same floors as build_shot_diet.py:
+    // 20 tracked shots for the shares, 10 at a spot for its FG% or distance.
+    const shooting = (s) => {
+      const n = (key) => (P[key] == null ? 0 : s[P[key]]);
+      const shots = n("rma") + n("mda") + n("tda"), makes = n("rmm") + n("mdm") + n("tdm");
+      const share = (x) => (shots >= 20 ? r1(100 * x / shots) : null);
+      const spot = (made, att) => (att >= 10 ? r3(made / att) : null);
+      const dist = (sum, att) => (att >= 10 ? r1(sum / att / 10) : null);
+      return {
+        rimr: share(n("rma")), midr: share(n("mda")), thr3r: share(n("tda")),
+        rimfg: spot(n("rmm"), n("rma")), midfg: spot(n("mdm"), n("mda")),
+        astdp: makes > 0 ? r1(100 * n("asm") / makes) : null,
+        d2: dist(n("d2s"), n("d2n")), d3: dist(n("d3s"), n("d3n")),
+      };
+    };
     const team = new Map(), ctx = new Map();
     const poss = (s) => s[S.fga] + 0.44 * s[S.fta] - s[S.orb] + s[S.tov];
     for (const r of teamRows) {
@@ -243,9 +257,7 @@ const SplitEngine = (() => {
         trbp: r1(rate(s[P.reb], t.reb + c.trb)), stlp: r1(rate(s[P.stl], c.poss)),
         blkp: r1(rate(s[P.blk], c.fga - c.tpa)),
         _gs100: gs100,
-        astdp: null, advsrc: "season", on_off: null, resp: null, rimr: null, midr: null, rimfg: null, midfg: null,
-        thr3r: fga > 0 ? r1(100 * s[P.tpa] / fga) : null,
-        d2: null, d3: null,
+        advsrc: "season", on_off: null, resp: null, ...shooting(s),
         pm: a.pmg ? s[P.pm] : null, pm_pg: a.pmg ? r1(s[P.pm] / a.pmg) : null,
       });
     }

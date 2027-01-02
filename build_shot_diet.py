@@ -53,8 +53,7 @@ PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 
 from hoglib.season import detect_season
 SEASON = detect_season()
-
-RIM_SHOT_TYPES = ["LayUpShot", "DunkShot", "TipShot"]   # play-by-play type_text
+from hoglib.shot_types import field_goal_attempts, located_shots, shots_path, typed_shots
 
 # Below this many tracked FGA in a scope, the diet is too small a sample to trust,
 # so the rates are left blank (matches the rotation-player focus of the table).
@@ -82,59 +81,6 @@ def _game_scopes():
     s = game_id_sets(feeds.load_schedule(SEASON))
     return {"": s.reg, "_all": s.all, "_post": s.post,
             "_conf": s.conf, "_nonconf": s.nonconf}
-
-
-def _shots_path():
-    return os.path.join(PROJECT_ROOT, f"shots_{SEASON}.parquet")
-
-
-def _field_goal_attempts():
-    """Every FGA with a known shooter, from the shot file or the play-by-play."""
-    columns = ["game_id", "team_id", "athlete_id_1", "home_team_id", "away_team_id",
-               "coordinate_x", "coordinate_y", "type_text", "text", "scoring_play"]
-    if os.path.exists(_shots_path()):
-        shots = pd.read_parquet(_shots_path(), columns=columns)
-    else:
-        from hoglib import feeds
-        pbp = feeds.load_pbp(SEASON)
-        shots = pbp.loc[pbp["shooting_play"] == True, columns].copy()
-    shots = shots.rename(columns={"athlete_id_1": "athlete_id"})
-    # Free throws are shooting plays too, placed at the basket (0 ft). Drop them
-    # exactly as build_site.py does before its shot charts.
-    is_free_throw = (shots["type_text"].str.contains("Free", case=False, na=False)
-                     | shots["text"].str.contains("free throw", case=False, na=False))
-    shots = shots[~is_free_throw].copy()
-    for col in ("game_id", "team_id", "athlete_id", "home_team_id", "away_team_id"):
-        shots[col] = pd.to_numeric(shots[col], errors="coerce").astype("Int64")
-    return shots.dropna(subset=["game_id", "team_id", "athlete_id"])
-
-
-def _typed_shots(shots):
-    """Label each FGA rim / mid / three from its play-by-play type and text."""
-    is_rim   = shots["type_text"].isin(RIM_SHOT_TYPES)
-    is_three = ~is_rim & shots["text"].str.contains("three point", case=False, na=False)
-    # A jumper with no description could be a two or a three, so leave it out.
-    known = is_rim | shots["text"].notna()
-    out = shots[["game_id", "team_id", "athlete_id"]].assign(
-        is_rim=is_rim.astype(int), is_mid=(~is_rim & ~is_three).astype(int),
-        is_three=is_three.astype(int), made=(shots["scoring_play"] == True).astype(int))
-    return out[known]
-
-
-def _located_shots(shots):
-    """FGA with a location: distance, and two or three by the shot chart's arc.
-
-    Mirrors classify_shot_zones() in hoglib/zones.py; heaves are dropped.
-    """
-    from hoglib.zones import THREE_POINT_RADIUS as THREE, CORNER_X
-    shots = shots.dropna(subset=["coordinate_x", "coordinate_y"])
-    lateral  = -shots["coordinate_y"]
-    toward   = 41.75 - shots["coordinate_x"].abs()
-    distance = np.sqrt(lateral**2 + toward**2)
-    is_three = (distance >= THREE) | (
-        (lateral.abs() >= CORNER_X) & (toward <= np.sqrt(THREE**2 - CORNER_X**2)))
-    shots = shots.assign(dist=distance, is_three=is_three.astype(int))
-    return shots[distance < 40]
 
 
 def _scope_table(typed, located, games):
@@ -197,10 +143,10 @@ def _team_table(shots, games):
 
 def main():
     print(f"Building shot-diet tables for {SEASON} …")
-    has_locations = os.path.exists(_shots_path())
-    shots = _field_goal_attempts()
-    typed = _typed_shots(shots)
-    located = _located_shots(shots) if has_locations else _located_shots(shots.iloc[:0])
+    has_locations = os.path.exists(shots_path(PROJECT_ROOT, SEASON))
+    shots = field_goal_attempts(PROJECT_ROOT, SEASON)
+    typed = typed_shots(shots)
+    located = located_shots(shots) if has_locations else located_shots(shots.iloc[:0])
     scopes = _game_scopes()
     print(f"  {len(typed):,} tracked FGA; scope game counts: "
           + ", ".join(f"{k or 'reg'}={len(v)}" for k, v in scopes.items()))
